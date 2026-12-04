@@ -115,7 +115,7 @@
     </div>
   </div>
 
-  <details class="adv-box" id="cfgDetails">
+  <details class="adv-box" id="cfgDetails" hidden>
     <summary>
       <span>Cài đặt kết nối hệ thống (dành cho Quản trị viên)</span>
       <span id="connStatus" class="hint" style="margin:0;font-weight:600"></span>
@@ -174,7 +174,6 @@
     $('#cfgCid').value = cfg.googleClientId;
     $('#cfgForm').value = cfg.exceptionFormUrl;
     $('#connStatus').textContent = cfg.apiUrl ? 'Đã kết nối' : 'Chưa cấu hình URL /exec';
-    if (!cfg.apiUrl) $('#cfgDetails').open = true;
   }
   $('#btnSaveCfg').onclick = function () {
     C.saveConfig({
