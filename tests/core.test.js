@@ -1,0 +1,77 @@
+const fs = require('fs'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
+const ctx = {}; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/../apps-script/Core.gs', 'utf8'), ctx);
+const hm = (k, m) => crypto.createHmac('sha256', k).update(m).digest('hex');
+const S = { lat: 10.7769, lng: 106.7009, radius: 0, hostAccuracy: 10 };
+const off = m => m / 111320; // mét → độ vĩ
+
+// bán kính
+assert.strictEqual(ctx.effectiveRadius_(10, 0), 30);
+assert.strictEqual(ctx.effectiveRadius_(60, 0), 60);
+assert.strictEqual(ctx.effectiveRadius_(500, 0), 150);
+// khoảng cách
+assert.ok(Math.abs(ctx.haversine_(S.lat, S.lng, S.lat + off(100), S.lng) - 100) < 1);
+// đánh giá vị trí (R=30, biên 15..30)
+const ev = (m, acc) => ctx.evalLocation_(S, S.lat + off(m), S.lng, acc).status;
+assert.strictEqual(ev(0, 10), 'VALID');
+assert.strictEqual(ev(20, 5), 'VALID');        // 20-5=15
+assert.strictEqual(ev(35, 5), 'BORDERLINE');   // 30
+assert.strictEqual(ev(50, 5), 'OUT_OF_RANGE'); // 45
+assert.strictEqual(ev(10, 120), 'LOW_ACCURACY');
+assert.strictEqual(ctx.evalLocation_(S, NaN, 0, 5).status, 'BAD_INPUT');
+assert.strictEqual(ctx.evalLocation_(S, 91, 0, 5).status, 'BAD_INPUT');
+// token xoay
+const now = Date.UTC(2026, 11, 4, 2, 0, 0), sec = 30;
+const tk = slot => hm('k', 'S1|' + slot);
+const slot = ctx.tokenSlot_(now, sec);
+assert.ok(ctx.tokenValid_(hm, 'k', 'S1', tk(slot), now, sec));
+assert.ok(ctx.tokenValid_(hm, 'k', 'S1', tk(slot - 1), now, sec));
+assert.ok(!ctx.tokenValid_(hm, 'k', 'S1', tk(slot - 2), now, sec));
+assert.ok(!ctx.tokenValid_(hm, 'k', 'S1', tk(slot + 1), now, sec));
+assert.ok(!ctx.tokenValid_(hm, 'bad', 'S1', tk(slot), now, sec));
+// cờ bất thường
+const rows = [{ email: 'a', lat: 1, lng: 2, deviceHash: 'd' }, { email: 'b', lat: 1, lng: 2, deviceHash: 'x' }];
+assert.strictEqual(JSON.stringify(ctx.anomalyFlags_({ email: 'c', lat: 1, lng: 2, accuracy: 0.5, deviceHash: 'd' }, rows)),
+  JSON.stringify(['ACC_TOO_PERFECT', 'SAME_COORD_MANY', 'SHARED_DEVICE']));
+
+// shortToken_ & tokenValidShort_
+const stCur = ctx.shortToken_(tk(slot));
+const stPrev = ctx.shortToken_(tk(slot - 1));
+const stOld = ctx.shortToken_(tk(slot - 2));
+assert.strictEqual(stCur.length, 10);
+assert.ok(ctx.tokenValidShort_(hm, 'k', 'S1', stCur.toLowerCase(), now, sec));
+assert.ok(ctx.tokenValidShort_(hm, 'k', 'S1', stPrev, now, sec));
+assert.ok(!ctx.tokenValidShort_(hm, 'k', 'S1', stOld, now, sec));
+assert.ok(!ctx.tokenValidShort_(hm, 'k', 'S1', '', now, sec));
+
+// validateSessionWindow_
+assert.strictEqual(ctx.validateSessionWindow_({ active: false }, now).code, 'SESSION_INACTIVE');
+assert.strictEqual(ctx.validateSessionWindow_({ active: true, startTime: now + 60000 }, now).code, 'NOT_STARTED');
+assert.strictEqual(ctx.validateSessionWindow_({ active: true, endTime: now - 1000 }, now).code, 'ENDED');
+assert.strictEqual(ctx.validateSessionWindow_({ active: 'true', startTime: now - 1000, endTime: now + 60000 }, now).ok, true);
+
+// checkRosterMatch_ & summarizeAttendance_
+const roster = [
+  { Email: 'a@gmail.com', UserCode: 'NV01', FullName: 'A' },
+  { Email: 'b@gmail.com', UserCode: 'NV02', FullName: 'B' },
+  { Email: '', UserCode: 'NV03', FullName: 'C' }
+];
+assert.strictEqual(ctx.checkRosterMatch_(roster, 'A@GMAIL.COM', '').UserCode, 'NV01');
+assert.strictEqual(ctx.checkRosterMatch_(roster, '', 'nv03').FullName, 'C');
+assert.strictEqual(ctx.checkRosterMatch_(roster, 'x@y.z', 'NV99'), null);
+
+const attRows = [
+  { Email: 'a@gmail.com', UserCode: 'NV01', Status: 'VALID', Flags: '' },
+  { Email: 'b@gmail.com', UserCode: 'NV02', Status: 'OUT_OF_RANGE', Flags: 'SHARED_DEVICE' },
+  { Email: '', UserCode: 'NV03', Status: 'APPROVED', Flags: '' }
+];
+const sum = ctx.summarizeAttendance_(attRows, roster);
+assert.strictEqual(sum.total, 3);
+assert.strictEqual(sum.valid, 1);
+assert.strictEqual(sum.approved, 1);
+assert.strictEqual(sum.rejected, 1);
+assert.strictEqual(sum.flagged, 1);
+assert.strictEqual(sum.absent.length, 1);
+assert.strictEqual(sum.absent[0].UserCode, 'NV02');
+
+console.log('OK: tất cả test Core đạt');

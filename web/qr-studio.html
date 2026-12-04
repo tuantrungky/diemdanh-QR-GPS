@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QR Studio — Tạo mã QR chuẩn & Điểm danh vị trí</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/studio.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h10v10H3zm3 3v4h4V6zM19 3h10v10H19zm3 3v4h4V6zM3 19h10v10H3zm3 3v4h4v-4zM19 19h4v4h-4zm6 0h4v4h-4zm-3 3h4v4h-4zm-3 3h4v4h-4zm9 0h1v4h-4v-2h3z"/></svg>
+      <div>
+        <h1>QR Studio — Điểm danh &amp; Tùy biến chuẩn</h1>
+        <p>Thiết kế mã QR, gắn logo, kiểm tra quét tự động, xuất PNG / SVG / PDF Poster</p>
+      </div>
+    </div>
+    <nav class="hdr-nav">
+      <a class="btn sm" id="openDisplay" href="display.html" target="_blank" rel="noopener">Màn hình chiếu QR xoay</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="card">
+    <div class="seg main" data-k="tab">
+      <button type="button" data-v="content">Nội dung</button>
+      <button type="button" data-v="style">Kiểu dáng</button>
+      <button type="button" data-v="logo">Logo</button>
+      <button type="button" data-v="frame">Nền và khung</button>
+    </div>
+
+    <!-- NỘI DUNG -->
+    <div class="panel" data-show="tab=content">
+      <div>
+        <div class="lbl">Loại mã</div>
+        <div class="seg" data-k="type">
+          <button type="button" data-v="attendance">Điểm danh</button>
+          <button type="button" data-v="url">Liên kết / văn bản</button>
+          <button type="button" data-v="wifi">Wi‑Fi</button>
+          <button type="button" data-v="vcard">Danh thiếp</button>
+          <button type="button" data-v="mail">Email</button>
+          <button type="button" data-v="sms">Tin nhắn</button>
+          <button type="button" data-v="tel">Gọi điện</button>
+        </div>
+      </div>
+
+      <!-- ĐIỂM DANH -->
+      <div class="panel" style="margin:0" data-show="type=attendance">
+        <div>
+          <label for="attBaseUrl">URL trang điểm danh (checkin.html)</label>
+          <input type="url" id="attBaseUrl" data-k="attBaseUrl" spellcheck="false" placeholder="https://.../checkin.html">
+          <p class="hint">URL ngắn giúp mã QR thưa, dễ quét hơn trên màn hình và bản in nhỏ.</p>
+        </div>
+
+        <div class="grid2">
+          <div>
+            <label for="attSessionId">Mã phiên ngắn (Session ID)</label>
+            <div class="inline-input">
+              <input type="text" id="attSessionId" data-k="attSessionId" maxlength="24" spellcheck="false">
+              <button type="button" class="btn sm" id="genSessionId">Ngẫu nhiên</button>
+            </div>
+          </div>
+          <div>
+            <div class="lbl">Chế độ QR điểm danh</div>
+            <div class="seg" data-k="attMode">
+              <button type="button" data-v="rotating">QR xoay (khuyên dùng)</button>
+              <button type="button" data-v="static">QR cố định (+ PIN)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mode-info">
+          <div class="mode-info-grid">
+            <div class="mode-box" id="modeBoxRotating">
+              <strong>QR xoay (chiếu màn hình)</strong>
+              <ul>
+                <li>Token đổi mỗi 30–60 giây.</li>
+                <li>Chụp ảnh gửi nhóm chat sẽ hết hạn ngay.</li>
+                <li>Cần máy chiếu/TV và kết nối mạng.</li>
+              </ul>
+            </div>
+            <div class="mode-box" id="modeBoxStatic">
+              <strong>QR cố định (in dán / gửi trước)</strong>
+              <ul>
+                <li>In 1 lần, không cần máy chiếu.</li>
+                <li>Nên đọc to mã PIN 4 số tại chỗ để hạn chế quét hộ.</li>
+                <li>Vẫn kiểm tra khoảng cách GPS tại server.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div>
+            <label for="attTitle">Tên buổi học / cuộc họp (dùng cho Poster &amp; Màn hình)</label>
+            <input type="text" id="attTitle" data-k="attTitle" placeholder="VD: Sinh hoạt chi bộ tháng 12">
+          </div>
+          <div>
+            <label for="attLoc">Địa điểm</label>
+            <input type="text" id="attLoc" data-k="attLoc" placeholder="VD: Phòng họp A2 · Tầng 3">
+          </div>
+        </div>
+
+        <div class="grid2" data-show="attMode=rotating">
+          <div>
+            <div class="lbl">Chu kỳ đổi mã</div>
+            <div class="seg" data-k="attRotateSec">
+              <button type="button" data-v="30">30 giây</button>
+              <button type="button" data-v="45">45 giây</button>
+              <button type="button" data-v="60">60 giây</button>
+            </div>
+          </div>
+          <div>
+            <label for="attToken">Token xem trước (tự động khi chiếu)</label>
+            <input type="text" id="attToken" data-k="attToken" spellcheck="false">
+          </div>
+        </div>
+
+        <div data-show="attMode=static">
+          <label for="attPin">Mã PIN 4 số tại chỗ (không nhúng vào mã QR)</label>
+          <div class="inline-input">
+            <input type="text" id="attPin" data-k="attPin" maxlength="6" placeholder="Để trống nếu không dùng PIN">
+            <button type="button" class="btn sm" id="genPin">Tạo PIN 4 số</button>
+          </div>
+          <p class="hint">Chủ trì đọc to mã này trong buổi họp/dạy để người có mặt nhập xác nhận.</p>
+        </div>
+
+        <div>
+          <div class="lbl">Liên kết mã hóa trong QR</div>
+          <p class="hint" id="attUrlPreview" style="word-break:break-all;margin-top:0"></p>
+        </div>
+      </div>
+
+      <div data-show="type=url">
+        <label for="url">Liên kết hoặc nội dung</label>
+        <textarea id="url" data-k="url" placeholder="https://… hoặc đoạn văn bản bất kỳ" spellcheck="false"></textarea>
+        <p class="hint">Hỗ trợ tiếng Việt có dấu (mã hóa UTF‑8).</p>
+      </div>
+
+      <div class="panel" style="margin:0" data-show="type=wifi">
+        <div><label for="ssid">Tên mạng Wi‑Fi (SSID)</label><input type="text" id="ssid" data-k="ssid" autocomplete="off"></div>
+        <div class="grid2">
+          <div><label for="wenc">Bảo mật</label><select id="wenc" data-k="wenc"><option value="WPA">WPA/WPA2/WPA3</option><option value="WEP">WEP</option><option value="nopass">Không mật khẩu</option></select></div>
+          <div data-show="wenc!=nopass"><label for="wpass">Mật khẩu</label><input type="text" id="wpass" data-k="wpass" autocomplete="off"></div>
+        </div>
+        <label class="chk"><input type="checkbox" data-k="whidden">Mạng ẩn (không phát SSID)</label>
+      </div>
+
+      <div class="panel" style="margin:0" data-show="type=vcard">
+        <div class="grid2">
+          <div><label for="vname">Họ và tên</label><input type="text" id="vname" data-k="vname"></div>
+          <div><label for="vtel">Điện thoại</label><input type="tel" id="vtel" data-k="vtel"></div>
+          <div><label for="vorg">Đơn vị</label><input type="text" id="vorg" data-k="vorg"></div>
+          <div><label for="vtitle">Chức vụ</label><input type="text" id="vtitle" data-k="vtitle"></div>
+          <div><label for="vmail">Email</label><input type="email" id="vmail" data-k="vmail"></div>
+          <div><label for="vurl">Website</label><input type="text" id="vurl" data-k="vurl"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin:0" data-show="type=mail">
+        <div><label for="mto">Gửi tới</label><input type="email" id="mto" data-k="mto"></div>
+        <div><label for="msub">Tiêu đề</label><input type="text" id="msub" data-k="msub"></div>
+        <div><label for="mbody">Nội dung</label><textarea id="mbody" data-k="mbody"></textarea></div>
+      </div>
+
+      <div class="panel" style="margin:0" data-show="type=sms">
+        <div><label for="stel">Số điện thoại nhận</label><input type="tel" id="stel" data-k="stel"></div>
+        <div><label for="smsg">Nội dung tin nhắn</label><textarea id="smsg" data-k="smsg"></textarea></div>
+      </div>
+
+      <div data-show="type=tel"><label for="ptel">Số điện thoại</label><input type="tel" id="ptel" data-k="ptel"></div>
+
+      <div>
+        <div class="lbl">Mức sửa lỗi (ISO/IEC 18004)</div>
+        <div class="seg" data-k="ec">
+          <button type="button" data-v="L">L · 7%</button>
+          <button type="button" data-v="M">M · 15%</button>
+          <button type="button" data-v="Q">Q · 25%</button>
+          <button type="button" data-v="H">H · 30%</button>
+        </div>
+        <p class="hint" id="ecHint">Mức thấp cho mã thưa, dễ quét hơn. Mức cao chịu được trầy xước hoặc logo che.</p>
+      </div>
+    </div>
+
+    <!-- KIỂU DÁNG -->
+    <div class="panel" data-show="tab=style">
+      <div>
+        <div class="lbl">Bộ màu nhanh</div>
+        <div class="themes" id="themes"></div>
+      </div>
+
+      <div>
+        <div class="row" style="justify-content:space-between">
+          <div class="lbl" style="margin:0">Bộ mẫu thương hiệu đã lưu</div>
+          <div class="row" style="gap:6px">
+            <button type="button" class="btn sm" id="btnSavePreset">Lưu bộ mẫu hiện tại</button>
+            <button type="button" class="btn sm" id="btnExportPresets">Xuất JSON</button>
+            <label class="btn sm" for="importPresetsFile" style="margin:0;cursor:pointer">Nhập JSON</label>
+            <input type="file" id="importPresetsFile" accept="application/json,.json" hidden>
+          </div>
+        </div>
+        <div class="saved-presets" id="savedPresets"></div>
+      </div>
+
+      <div>
+        <div class="lbl">Kiểu chấm dữ liệu</div>
+        <div class="seg" data-k="dot">
+          <button type="button" data-v="square">Vuông</button>
+          <button type="button" data-v="rounded">Bo góc</button>
+          <button type="button" data-v="dots">Chấm tròn</button>
+          <button type="button" data-v="classy">Lá</button>
+          <button type="button" data-v="diamond">Kim cương</button>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <div class="lbl">Khung mắt định vị</div>
+          <div class="seg" data-k="eyeFrame">
+            <button type="button" data-v="square">Vuông</button>
+            <button type="button" data-v="rounded">Bo góc</button>
+            <button type="button" data-v="circle">Tròn</button>
+          </div>
+        </div>
+        <div>
+          <div class="lbl">Lõi mắt định vị</div>
+          <div class="seg" data-k="eyeBall">
+            <button type="button" data-v="square">Vuông</button>
+            <button type="button" data-v="rounded">Bo góc</button>
+            <button type="button" data-v="circle">Tròn</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="lbl">Màu thân mã</div>
+        <div class="seg" data-k="fgMode" style="margin-bottom:10px">
+          <button type="button" data-v="solid">Màu đơn</button>
+          <button type="button" data-v="linear">Chuyển sắc thẳng</button>
+          <button type="button" data-v="radial">Chuyển sắc tròn</button>
+        </div>
+        <div class="row">
+          <input type="color" data-k="c1" aria-label="Màu chính">
+          <input type="color" data-k="c2" aria-label="Màu thứ hai" data-show="fgMode!=solid">
+        </div>
+        <div data-show="fgMode=linear" style="margin-top:12px">
+          <label for="angle">Hướng chuyển sắc <span data-out="angle" data-u="°" class="hint"></span></label>
+          <input type="range" id="angle" data-k="angle" min="0" max="360" step="15">
+        </div>
+      </div>
+
+      <div>
+        <div class="lbl">Màu 3 mắt định vị</div>
+        <div class="seg" data-k="eyeColorMode" style="margin-bottom:10px">
+          <button type="button" data-v="same">Cùng màu thân</button>
+          <button type="button" data-v="single">1 màu riêng</button>
+          <button type="button" data-v="tri">3 màu từng góc</button>
+        </div>
+        <div class="row" data-show="eyeColorMode=single">
+          <input type="color" data-k="eyeColor" aria-label="Màu mắt định vị">
+          <span class="hint" style="margin:0">Áp dụng cho cả 3 mắt định vị.</span>
+        </div>
+        <div class="grid3" data-show="eyeColorMode=tri">
+          <div class="row"><input type="color" data-k="eyeC1" aria-label="Mắt trên trái"><span class="hint" style="margin:0">Trên trái</span></div>
+          <div class="row"><input type="color" data-k="eyeC2" aria-label="Mắt trên phải"><span class="hint" style="margin:0">Trên phải</span></div>
+          <div class="row"><input type="color" data-k="eyeC3" aria-label="Mắt dưới trái"><span class="hint" style="margin:0">Dưới trái</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGO -->
+    <div class="panel" data-show="tab=logo">
+      <div class="row" style="justify-content:space-between">
+        <div class="seg" data-k="logoGroup" style="min-width:240px">
+          <button type="button" data-v="org">Tổ chức / Đoàn thể</button>
+          <button type="button" data-v="anime">Anime chibi</button>
+        </div>
+        <div class="row" style="gap:8px">
+          <button type="button" class="btn sm" id="noLogo">Không dùng logo</button>
+          <label class="btn sm" for="file" style="margin:0;cursor:pointer">Tải ảnh từ máy</label>
+          <input type="file" id="file" accept="image/*" hidden>
+        </div>
+      </div>
+      <div class="logos" id="grid"></div>
+      <p class="hint" id="fname" hidden></p>
+      <div class="notice" data-show="logoGroup=org">
+        Lưu ý: Các biểu trưng Đảng, Mặt trận Tổ quốc, Hội Phụ nữ sử dụng theo đúng quy định của cơ quan, đơn vị. Có thể tải logo đơn vị riêng ở nút "Tải ảnh từ máy".
+      </div>
+      <div class="grid2">
+        <div>
+          <label for="logoScale">Kích thước logo <span data-out="logoScale" data-u="%" class="hint"></span></label>
+          <input type="range" id="logoScale" data-k="logoScale" min="12" max="28" step="1">
+          <p class="hint">Khuyên dùng 18–22%. Trên 26% nên quét thử trước khi in.</p>
+        </div>
+        <div>
+          <div class="lbl">Hình dạng logo</div>
+          <div class="seg" data-k="logoShape">
+            <button type="button" data-v="circle">Tròn</button>
+            <button type="button" data-v="rounded">Bo góc</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NỀN VÀ KHUNG -->
+    <div class="panel" data-show="tab=frame">
+      <div>
+        <div class="lbl">Kiểu nền mã QR</div>
+        <div class="seg" data-k="bgMode" style="margin-bottom:10px" data-show="bgClear=false">
+          <button type="button" data-v="solid">Nền đơn sắc</button>
+          <button type="button" data-v="linear">Nền chuyển sắc nhẹ</button>
+        </div>
+        <div class="row">
+          <div data-show="bgClear=false"><div class="lbl">Màu nền 1</div><input type="color" data-k="bg" aria-label="Màu nền 1"></div>
+          <div data-show="bgClear=false" id="bg2Wrap"><div class="lbl" data-show="bgMode=linear">Màu nền 2</div><input type="color" data-k="bg2" aria-label="Màu nền 2" data-show="bgMode=linear"></div>
+          <label class="chk" style="margin-top:20px"><input type="checkbox" data-k="bgClear">Nền trong suốt (chỉ PNG/SVG)</label>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label for="quiet">Viền trắng an toàn <span data-out="quiet" data-u=" ô" class="hint"></span></label>
+          <input type="range" id="quiet" data-k="quiet" min="2" max="8" step="1">
+          <p class="hint">Chuẩn ISO/IEC 18004 quy định tối thiểu 4 ô.</p>
+        </div>
+        <div data-show="frame=none">
+          <label for="radius">Bo góc nền <span data-out="radius" data-u="%" class="hint"></span></label>
+          <input type="range" id="radius" data-k="radius" min="0" max="14" step="1">
+        </div>
+      </div>
+
+      <div>
+        <div class="lbl">Khung kèm chữ</div>
+        <div class="seg" data-k="frame">
+          <button type="button" data-v="none">Không khung</button>
+          <button type="button" data-v="label">Khung + chữ dưới</button>
+          <button type="button" data-v="banner">Khung 2 đầu (trên + dưới)</button>
+        </div>
+      </div>
+
+      <div class="grid2" data-show="frame=banner">
+        <div><label for="fhead">Chữ tiêu đề trên</label><input type="text" id="fhead" data-k="fhead" maxlength="24"></div>
+        <div></div>
+      </div>
+
+      <div class="grid2" data-show="frame!=none">
+        <div><label for="ftext">Dòng chữ bên dưới</label><input type="text" id="ftext" data-k="ftext" maxlength="30"></div>
+        <div><div class="lbl">Màu khung</div><input type="color" data-k="fcolor" aria-label="Màu khung"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- XEM TRƯỚC & XUẤT -->
+  <aside class="card side">
+    <div class="stage" id="stage"><img id="img" alt="Mã QR xem trước" hidden><p id="err" hidden></p></div>
+    <p id="meta"></p>
+    <ul id="warns"></ul>
+
+    <div class="scan-box" id="scanBox">
+      <span class="scan-msg" id="scanMsg">Bấm "Quét thử" để kiểm tra khả năng đọc mã.</span>
+      <button type="button" class="btn sm" id="btnVerify">Quét thử</button>
+    </div>
+
+    <div class="acts">
+      <div class="lbl" style="margin:0">Kích thước ảnh PNG</div>
+      <div class="seg" data-k="px">
+        <button type="button" data-v="512">512</button>
+        <button type="button" data-v="1024">1024</button>
+        <button type="button" data-v="2048">2048</button>
+        <button type="button" data-v="4096">4096</button>
+      </div>
+      <button type="button" class="btn p" id="dlPng">Tải PNG</button>
+      <div class="two">
+        <button type="button" class="btn" id="dlSvg">Tải SVG (vector)</button>
+        <button type="button" class="btn" id="copy">Sao chép ảnh</button>
+      </div>
+      <button type="button" class="btn" id="btnPoster">In / Xuất PDF Poster (A4 · A5 · Standee)</button>
+    </div>
+  </aside>
+</main>
+
+<!-- MODAL IN / XUẤT PDF POSTER -->
+<div class="modal-backdrop" id="posterModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="posterModalTitle">
+    <div class="modal-head">
+      <h2 id="posterModalTitle">Xuất Poster Điểm danh (In / PDF)</h2>
+      <button type="button" class="btn sm" id="closePoster">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <div class="panel" style="margin:0">
+        <div>
+          <div class="lbl">Khổ giấy</div>
+          <div class="seg" data-k="posterSize">
+            <button type="button" data-v="a4">A4</button>
+            <button type="button" data-v="a5">A5</button>
+            <button type="button" data-v="standee">Standee</button>
+          </div>
+        </div>
+        <label class="chk" data-show="attMode=static">
+          <input type="checkbox" data-k="posterIncludePin">In kèm mã PIN trên poster (chỉ dùng nếu phát tại phòng)
+        </label>
+        <p class="hint">Poster gồm: tên buổi họp/học, địa điểm, mã QR sắc nét và hướng dẫn 3 bước cho người quét (kể cả cách thoát trình duyệt Zalo/FB).</p>
+        <button type="button" class="btn p" id="btnPosterPdf">Tải file PDF</button>
+        <button type="button" class="btn" id="btnPosterPrint">In trực tiếp</button>
+      </div>
+      <div class="poster-preview">
+        <img id="posterImg" alt="Xem trước Poster">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="js/presets.js"></script>
+<script src="js/qr-engine.js"></script>
+<script src="js/qr-verify.js"></script>
+<script src="js/qr-export.js"></script>
+<script src="js/studio-ui.js"></script>
+</body>
+</html>

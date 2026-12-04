@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hệ thống Điểm danh QR + GPS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/studio.css">
+<style>
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.hub-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  display: grid;
+  gap: 10px;
+  align-content: space-between;
+}
+.hub-card h2 { margin: 0; font-size: 17px; }
+.hub-card p { margin: 0; font-size: 13.5px; color: var(--mut); }
+.hub-wrap { max-width: 1060px; margin: 0 auto; padding: 20px 20px 44px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h10v10H3zm3 3v4h4V6zM19 3h10v10H19zm3 3v4h4V6zM3 19h10v10H3zm3 3v4h4v-4zM19 19h4v4h-4zm6 0h4v4h-4zm-3 3h4v4h-4zm-3 3h4v4h-4zm9 0h1v4h-4v-2h3z"/></svg>
+      <div>
+        <h1>Điểm danh QR + GPS</h1>
+        <p>Tạo mã QR chuẩn ISO, định vị đúng vị trí qua Google Sheets &amp; Apps Script</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="hub-wrap">
+  <div class="hub-grid">
+    <div class="hub-card">
+      <div>
+        <h2>1. Dành cho Chủ trì / Giảng viên</h2>
+        <p>Đăng nhập Google, chọn vị trí họp/dạy (GPS, bản đồ hoặc địa chỉ), tạo phiên (Mở hoặc Danh sách), duyệt ca sát biên và xuất CSV / XLSX / PDF.</p>
+      </div>
+      <a class="btn p" href="host.html">Mở trang Chủ trì</a>
+    </div>
+
+    <div class="hub-card">
+      <div>
+        <h2>2. QR Studio (Thiết kế &amp; In Poster)</h2>
+        <p>Tạo mã QR chuẩn có logo, màu gradient, kiểm tra quét tự động bằng jsQR và xuất PNG / SVG / PDF Poster A4, A5, Standee.</p>
+      </div>
+      <a class="btn" href="qr-studio.html">Mở QR Studio</a>
+    </div>
+
+    <div class="hub-card">
+      <div>
+        <h2>3. Màn hình chiếu QR xoay</h2>
+        <p>Chiếu toàn màn hình trên máy chiếu/TV với token đổi tự động mỗi 30–60 giây để chống chụp ảnh gửi nhóm chat.</p>
+      </div>
+      <a class="btn" href="display.html">Mở màn hình chiếu</a>
+    </div>
+
+    <div class="hub-card">
+      <div>
+        <h2>4. Trang Điểm danh (Di động)</h2>
+        <p>Trang mở ra khi người tham dự quét mã QR: hiển thị bản đồ vùng cho phép, lấy GPS chính xác và gửi kết quả.</p>
+      </div>
+      <a class="btn" href="checkin.html">Mở trang Điểm danh</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2 style="margin:0;font-size:16px">Cài đặt kết nối Apps Script &amp; Google Sign-In</h2>
+        <p class="hint" style="margin-top:4px">Lưu trên trình duyệt hiện tại (hoặc điền sẵn trong <code>web/js/config.js</code> trước khi push lên GitHub).</p>
+      </div>
+      <span id="connStatus" class="hint" style="margin:0;font-weight:600"></span>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div>
+        <label for="cfgApi">URL Web App Apps Script (…/exec)</label>
+        <input type="url" id="cfgApi" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <div class="grid2">
+        <div>
+          <label for="cfgCid">Google OAuth Client ID</label>
+          <input type="text" id="cfgCid" placeholder="xxxx.apps.googleusercontent.com">
+        </div>
+        <div>
+          <label for="cfgForm">Link Google Form giải trình (tuỳ chọn)</label>
+          <input type="url" id="cfgForm" placeholder="https://docs.google.com/forms/d/e/.../viewform">
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn p" id="btnSaveCfg">Lưu cấu hình</button>
+        <button type="button" class="btn" id="btnTestApi">Kiểm tra kết nối (Ping)</button>
+        <a class="btn sm" href="spike.html">Mở trang Spike kiểm thử</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+<script src="js/config.js"></script>
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var C = window.DiemDanhConfig;
+  function toast(m) {
+    var t = $('#toast'); t.textContent = m; t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  function load() {
+    var cfg = C.getConfig();
+    $('#cfgApi').value = cfg.apiUrl;
+    $('#cfgCid').value = cfg.googleClientId;
+    $('#cfgForm').value = cfg.exceptionFormUrl;
+    $('#connStatus').textContent = cfg.apiUrl ? 'Đã có URL API' : 'Chưa cấu hình URL API';
+  }
+  $('#btnSaveCfg').onclick = function () {
+    C.saveConfig({
+      apiUrl: $('#cfgApi').value,
+      googleClientId: $('#cfgCid').value,
+      exceptionFormUrl: $('#cfgForm').value
+    });
+    load();
+    toast('Đã lưu cấu hình trên trình duyệt.');
+  };
+  $('#btnTestApi').onclick = function () {
+    var url = $('#cfgApi').value.trim();
+    if (!url) return toast('Nhập URL Apps Script trước khi kiểm tra.');
+    var t0 = performance.now();
+    C.callApi({ action: 'ping' }, url).then(function (j) {
+      var ms = Math.round(performance.now() - t0);
+      $('#connStatus').textContent = j.ok ? ('Kết nối OK (' + ms + ' ms)') : 'Lỗi phản hồi';
+      toast(j.ok ? 'Kết nối Apps Script thành công!' : 'Lỗi: ' + j.error);
+    }).catch(function (e) {
+      $('#connStatus').textContent = 'Không kết nối được';
+      toast('Lỗi kết nối: ' + e.message);
+    });
+  };
+  load();
+})();
+</script>
+</body>
+</html>

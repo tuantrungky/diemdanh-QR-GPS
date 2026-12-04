@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Màn hình chiếu QR xoay — Điểm danh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+:root {
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --ink: #0f172a;
+  --mut: #475569;
+  --line: #e2e8f0;
+  --acc: #c8202f;
+  --ok: #0f766e;
+  --warn: #b45309;
+}
+:root[data-theme="dark"] {
+  --bg: #0b0f17;
+  --card: #131a26;
+  --ink: #f1f5f9;
+  --mut: #94a3b8;
+  --line: #243044;
+  --acc: #ef4455;
+  --ok: #2dd4bf;
+  --warn: #fbbf24;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 16px 24px;
+  gap: 14px;
+}
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.title-box h1 { margin: 0; font-size: clamp(20px, 2.6vw, 30px); line-height: 1.2; }
+.title-box p { margin: 4px 0 0; color: var(--mut); font-size: clamp(13px, 1.5vw, 17px); }
+.badges { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.badge.live { color: var(--ok); border-color: var(--ok); }
+.badge.demo { color: var(--warn); border-color: var(--warn); }
+.btn {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--acc); }
+
+.center {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.qr-card {
+  background: #ffffff;
+  padding: clamp(14px, 2.5vh, 26px);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.14);
+  display: grid;
+  place-items: center;
+}
+#qrImg {
+  width: min(62vh, 72vw, 560px);
+  height: auto;
+  display: block;
+}
+#qrErr { color: var(--warn); font-weight: 600; padding: 24px; text-align: center; }
+
+.bottom {
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  display: grid;
+  gap: 8px;
+  text-align: center;
+}
+.bar-wrap {
+  height: 10px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--acc);
+  transition: width 0.25s linear;
+}
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.guide {
+  font-size: 13.5px;
+  color: var(--mut);
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="title-box">
+    <h1 id="dispTitle">Điểm danh bằng mã QR</h1>
+    <p id="dispSub">Mã phiên: —</p>
+  </div>
+  <div class="badges">
+    <span class="badge demo" id="modeBadge">Chế độ xem trước (chưa nối Apps Script)</span>
+    <button type="button" class="btn" id="btnPause">Tạm dừng</button>
+    <button type="button" class="btn" id="btnTheme">Sáng / Tối</button>
+    <button type="button" class="btn" id="btnFs">Toàn màn hình</button>
+  </div>
+</header>
+
+<main class="center">
+  <div class="qr-card">
+    <img id="qrImg" alt="Mã QR điểm danh xoay vòng">
+    <p id="qrErr" hidden></p>
+  </div>
+</main>
+
+<footer class="bottom">
+  <div class="status-row">
+    <span id="countdownText">Mã tự đổi sau 30s</span>
+    <span id="tokenMeta">Token: —</span>
+  </div>
+  <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+  <div class="guide">Quét bằng Camera hoặc Zalo → Nếu mở trong Zalo/FB, chọn <strong>"Mở bằng Chrome / Safari"</strong> → Bật GPS để xác nhận vị trí.</div>
+</footer>
+
+<script src="js/presets.js"></script>
+<script src="js/qr-engine.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var Presets = window.QRStudio.Presets;
+  var Engine = window.QRStudio.Engine;
+  var $ = function (s) { return document.querySelector(s); };
+
+  var params = new URLSearchParams(location.search);
+  var sessionId = params.get('s') || 'DEMO01';
+  var title = params.get('title') || 'Điểm danh buổi học / cuộc họp';
+  var loc = params.get('loc') || '';
+  var rotateSec = Math.max(10, Math.min(300, Number(params.get('sec')) || 30));
+  var apiUrl = params.get('api') || '';
+  var displayKey = params.get('k') || '';
+  var baseUrl = params.get('base') || (function () {
+    try {
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        return new URL('checkin.html', location.href).href;
+      }
+    } catch (e) {}
+    return 'https://example.github.io/diemdanh/checkin.html';
+  })();
+
+  $('#dispTitle').textContent = title;
+  $('#dispSub').textContent = (loc ? loc + ' · ' : '') + 'Mã phiên: ' + sessionId + ' · Đổi mỗi ' + rotateSec + 's';
+
+  var activeStyle = Presets.PresetStore.loadActiveStyle() || {};
+  var state = Object.assign({
+    ec: 'H',
+    dot: 'rounded',
+    eyeFrame: 'rounded',
+    eyeBall: 'rounded',
+    fgMode: 'solid',
+    c1: '#111111',
+    c2: '#c8202f',
+    angle: 45,
+    eyeColorMode: 'same',
+    eyeColor: '#111111',
+    bgMode: 'solid',
+    bg: '#ffffff',
+    bg2: '#f1f5f9',
+    bgClear: false,
+    quiet: 4,
+    radius: 0,
+    frame: 'none',
+    logoId: 'none',
+    logoCustom: null,
+    logoScale: 20,
+    logoShape: 'circle'
+  }, activeStyle, {
+    type: 'attendance',
+    attBaseUrl: baseUrl,
+    attSessionId: sessionId,
+    attMode: 'rotating',
+    attToken: ''
+  });
+
+  if (apiUrl) {
+    $('#modeBadge').className = 'badge live';
+    $('#modeBadge').textContent = 'Đang kết nối Apps Script';
+  } else {
+    $('#modeBadge').className = 'badge demo';
+    $('#modeBadge').textContent = 'Chế độ xem trước (chưa nối Apps Script)';
+  }
+
+  var paused = false;
+  var lastSlot = -1;
+  var currentToken = '';
+  var fetching = false;
+
+  function demoTokenForSlot(slot) {
+    var x = ((slot * 2654435761) >>> 0).toString(36).toUpperCase();
+    return ('D' + x).slice(0, 8);
+  }
+
+  function renderQr(token) {
+    currentToken = token;
+    state.attToken = token;
+    var res = Engine.buildQR(state, typeof qrcode !== 'undefined' ? qrcode : null, Presets.PRESET_MAP);
+    var img = $('#qrImg'), err = $('#qrErr');
+    if (res.svg) {
+      img.hidden = false;
+      err.hidden = true;
+      img.src = Engine.svgUrl(res.svg);
+      $('#tokenMeta').textContent = 'Token: ' + token;
+    } else {
+      img.hidden = true;
+      err.hidden = false;
+      err.textContent = res.err || 'Lỗi tạo mã QR.';
+    }
+  }
+
+  function fetchServerToken(slot) {
+    if (fetching) return;
+    fetching = true;
+    fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'getRotatingToken', sessionId: sessionId, displayKey: displayKey })
+    }).then(function (r) {
+      return r.json();
+    }).then(function (j) {
+      fetching = false;
+      if (j && j.ok && j.token) {
+        $('#modeBadge').className = 'badge live';
+        $('#modeBadge').textContent = 'Đang phát trực tiếp (Apps Script)';
+        renderQr(j.token);
+      } else {
+        $('#modeBadge').className = 'badge demo';
+        $('#modeBadge').textContent = 'Lỗi lấy token: ' + ((j && j.error) || 'UNKNOWN');
+      }
+    }).catch(function () {
+      fetching = false;
+      $('#modeBadge').className = 'badge demo';
+      $('#modeBadge').textContent = 'Mất kết nối mạng — đang thử lại…';
+    });
+  }
+
+  function tick() {
+    if (paused) return;
+    var nowSec = Date.now() / 1000;
+    var slot = Math.floor(nowSec / rotateSec);
+    var remain = Math.max(0, rotateSec - (nowSec - slot * rotateSec));
+    var pct = Math.max(0, Math.min(100, (remain / rotateSec) * 100));
+
+    $('#countdownText').textContent = 'Mã tự đổi sau ' + Math.ceil(remain) + 's';
+    $('#barFill').style.width = pct.toFixed(1) + '%';
+
+    if (slot !== lastSlot) {
+      lastSlot = slot;
+      if (apiUrl) {
+        fetchServerToken(slot);
+      } else {
+        renderQr(demoTokenForSlot(slot));
+      }
+    }
+  }
+
+  $('#btnPause').onclick = function () {
+    paused = !paused;
+    $('#btnPause').textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
+  };
+
+  $('#btnTheme').onclick = function () {
+    var rootEl = document.documentElement;
+    rootEl.dataset.theme = rootEl.dataset.theme === 'dark' ? 'light' : 'dark';
+  };
+
+  $('#btnFs').onclick = function () {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    } else {
+      document.exitFullscreen && document.exitFullscreen();
+    }
+  };
+
+  tick();
+  setInterval(tick, 250);
+})();
+</script>
+</body>
+</html>
