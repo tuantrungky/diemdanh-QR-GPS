@@ -34,6 +34,7 @@ jobs:
           node tests/core.test.js
           node tests/qr-engine.test.js
           node tests/audit-links.test.js
+          node tests/code.test.js
 
       - name: Stage site & inject API_URL from GitHub Secrets
         env:
@@ -43,6 +44,7 @@ jobs:
           mkdir -p _site
           cp index.html _site/index.html
           cp -r web _site/web
+          rm -f _site/web/spike.html
           node -e '
             const fs = require("fs");
             const apiUrl = (process.env.API_URL_SECRET || "").trim();
@@ -50,6 +52,7 @@ jobs:
               const p = "_site/web/js/config.js";
               let code = fs.readFileSync(p, "utf8");
               code = code.replace(/apiUrl:\s*\x27\x27/, "apiUrl: " + JSON.stringify(apiUrl));
+              if (code.indexOf(JSON.stringify(apiUrl)) < 0) { console.error("Khong bom duoc API_URL vao config.js"); process.exit(1); }
               fs.writeFileSync(p, code, "utf8");
               console.log("Injected API_URL into _site/web/js/config.js");
             } else {

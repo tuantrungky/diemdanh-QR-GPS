@@ -17,6 +17,8 @@
     groups: [],
     editingGroupId: '',
     editingSessionId: '',
+    formDirty: false,
+    _hashHandled: false,
     currentReport: null,
     currentAnalytics: null,
     map: null,
@@ -72,7 +74,18 @@
     return 2 * R * Math.asin(Math.sqrt(a));
   }
 
-  function switchTab(name) {
+  function switchTab(name, force) {
+    if (!force && !$('#tabCreate').hidden && name !== 'create' && state.formDirty) {
+      showConfirmModal(
+        'Thay đổi chưa được lưu',
+        'Biểu mẫu tạo/chỉnh sửa phiên đang có thay đổi chưa lưu. Bạn có chắc muốn chuyển tab và bỏ các thay đổi này?',
+        function () {
+          state.formDirty = false;
+          switchTab(name, true);
+        }
+      );
+      return;
+    }
     $$('[data-htab] button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.v === name);
     });
@@ -87,6 +100,65 @@
     if (name === 'analytics' && (state.idToken || state.hostToken) && !state.currentAnalytics) {
       loadAnalytics();
     }
+  }
+
+  var _confirmCb = null;
+  var _confirmReturnFocus = null;
+  function closeConfirmModal() {
+    $('#confirmModal').hidden = true;
+    _confirmCb = null;
+    if (_confirmReturnFocus && _confirmReturnFocus.focus) {
+      try { _confirmReturnFocus.focus(); } catch (e) {}
+    }
+    _confirmReturnFocus = null;
+  }
+  function showConfirmModal(title, msg, onYes) {
+    _confirmReturnFocus = document.activeElement;
+    _confirmCb = onYes;
+    $('#confirmTitle').textContent = title || 'Xác nhận';
+    $('#confirmMsg').textContent = msg || '';
+    $('#confirmModal').hidden = false;
+    setTimeout(function () { $('#btnConfirmCancel').focus(); }, 20);
+  }
+  $('#btnConfirmCancel').onclick = closeConfirmModal;
+  $('#btnConfirmOk').onclick = function () {
+    var cb = _confirmCb;
+    closeConfirmModal();
+    if (cb) cb();
+  };
+  $('#confirmModal').onclick = function (e) {
+    if (e.target === $('#confirmModal')) closeConfirmModal();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('#confirmModal').hidden) closeConfirmModal();
+  });
+
+  var _scriptPromises = {};
+  var CDN_LIBS = {
+    xlsx: { url: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', integrity: 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw' },
+    jspdf: { url: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', integrity: 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk' }
+  };
+  function loadScriptOnce(libKey) {
+    var info = CDN_LIBS[libKey];
+    if (!info) return Promise.reject(new Error('UNKNOWN_LIB'));
+    if (libKey === 'xlsx' && typeof XLSX !== 'undefined') return Promise.resolve();
+    if (libKey === 'jspdf' && window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+    if (_scriptPromises[libKey]) return _scriptPromises[libKey];
+    _scriptPromises[libKey] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = info.url;
+      if (info.integrity) {
+        s.integrity = info.integrity;
+        s.crossOrigin = 'anonymous';
+      }
+      s.onload = function () { resolve(); };
+      s.onerror = function () {
+        delete _scriptPromises[libKey];
+        reject(new Error('LOAD_FAILED'));
+      };
+      document.head.appendChild(s);
+    });
+    return _scriptPromises[libKey];
   }
 
   function initConfigBar() {
@@ -134,6 +206,7 @@
       attribution: '© OpenStreetMap'
     }).addTo(state.map);
     state.map.on('click', function (e) {
+      state.formDirty = true;
       setPickedLocation(e.latlng.lat, e.latlng.lng, null, 'Đã chấm trên bản đồ');
     });
   }
@@ -258,7 +331,7 @@
         }
         $('#hostStatus').textContent = res.error === 'NOT_A_HOST'
           ? 'Tài khoản này chưa được cấp quyền trong sheet Hosts.'
-          : ('Lỗi: ' + res.error);
+          : ('Lỗi: ' + hostErrText(res.error));
         return;
       }
       if (res.hostToken) saveHostAuth(res.hostToken);
@@ -273,9 +346,25 @@
       initMap();
       renderSessionList();
       loadGroups(true);
+      if (!state._hashHandled && location.hash === '#list') {
+        state._hashHandled = true;
+        switchTab('list', true);
+      }
     }).catch(function (e) {
       toast('Lỗi tải danh sách phiên: ' + e.message);
     });
+  }
+
+  function buildStudioUrl(s) {
+    var checkinBase = new URL('checkin.html', location.href).href;
+    return 'qr-studio.html?' + new URLSearchParams({
+      s: s.sessionId,
+      title: s.title || '',
+      loc: s.locationName || '',
+      mode: s.qrMode || 'rotating',
+      sec: s.rotateSec || 30,
+      base: checkinBase
+    }).toString();
   }
 
   function renderSessionList() {
@@ -318,6 +407,7 @@
         '</div>' +
         '<div class="session-actions">' +
           (s.qrMode === 'rotating' ? '<a class="btn sm p" href="' + esc(displayUrl) + '" target="_blank">Chiếu QR xoay</a>' : '') +
+          '<button type="button" class="btn sm" data-act="studio" data-id="' + esc(s.sessionId) + '">Thiết kế QR / Poster</button>' +
           '<button type="button" class="btn sm ok" data-act="report" data-id="' + esc(s.sessionId) + '">Báo cáo &amp; Duyệt</button>' +
           (s.twoPhase ? '<button type="button" class="btn sm warn" data-act="phase" data-id="' + esc(s.sessionId) + '">' + (s.currentPhase === 'OUT' ? 'Chuyển về lượt VÀO' : 'Chuyển sang lượt RA') + '</button>' : '') +
           '<button type="button" class="btn sm" data-act="edit" data-id="' + esc(s.sessionId) + '">Chỉnh sửa</button>' +
@@ -335,6 +425,12 @@
       if (!sess) return;
       if (b.dataset.act === 'report') {
         loadReport(sid);
+      } else if (b.dataset.act === 'studio') {
+        try {
+          if (sess.style) sessionStorage.setItem('qr_studio_session_style_' + sid, JSON.stringify(sess.style));
+          else sessionStorage.removeItem('qr_studio_session_style_' + sid);
+        } catch (err) {}
+        location.href = buildStudioUrl(sess);
       } else if (b.dataset.act === 'edit') {
         startEditSession(sess);
       } else if (b.dataset.act === 'phase') {
@@ -358,12 +454,13 @@
   function loadReport(sid) {
     switchTab('report');
     hostApi({ action: 'getSessionReport', sessionId: sid }).then(function (res) {
-      if (!res.ok) return toast('Lỗi tải báo cáo: ' + res.error);
+      if (!res.ok) return toast('Lỗi tải báo cáo: ' + hostErrText(res.error));
       state.currentReport = res;
       var s = res.session, sum = res.summary;
       $('#repTitle').textContent = 'Báo cáo: ' + s.title + ' (' + s.sessionId + ')';
       $('#repMeta').textContent = (s.locationName || '—') + ' · Bán kính ' + s.effectiveRadius + 'm · Quota email còn ' + res.remainingMailQuota;
       $('#repExportBtns').hidden = false;
+      $('#btnExpToggle').hidden = false;
       $('#repStats').hidden = false;
       $('#repTables').hidden = false;
 
@@ -383,15 +480,15 @@
         var mapUrl = 'https://maps.google.com/?q=' + encodeURIComponent(r.Lat + ',' + r.Lng);
         var phLabel = (String(r.Phase || 'IN').toUpperCase() === 'OUT') ? 'RA' : 'VÀO';
         tr.innerHTML =
-          '<td>' + esc(r.Timestamp) + '</td>' +
-          '<td>' + esc(phLabel) + '</td>' +
-          '<td><b>' + esc(r.FullName) + '</b><br><span class="hint" style="margin:0">' + esc(r.Email || r.UserCode) + '</span></td>' +
-          '<td>' + esc(r.Unit) + '</td>' +
-          '<td>' + esc(r.Distance_m) + 'm (±' + esc(r.Accuracy) + 'm)</td>' +
-          '<td><span class="pill ' + esc(r.Status) + '">' + esc(r.Status) + '</span></td>' +
-          '<td>' + esc(r.Flags || '—') + '</td>' +
-          '<td><a href="' + esc(mapUrl) + '" target="_blank" rel="noopener">Xem</a></td>' +
-          '<td>' +
+          '<td data-label="Thời gian">' + esc(r.Timestamp) + '</td>' +
+          '<td data-label="Lượt">' + esc(phLabel) + '</td>' +
+          '<td data-label="Người tham dự"><b>' + esc(r.FullName) + '</b><br><span class="hint" style="margin:0">' + esc(r.Email || r.UserCode) + '</span></td>' +
+          '<td data-label="Đơn vị">' + esc(r.Unit) + '</td>' +
+          '<td data-label="Khoảng cách">' + esc(r.Distance_m) + 'm (±' + esc(r.Accuracy) + 'm)</td>' +
+          '<td data-label="Trạng thái"><span class="pill ' + esc(r.Status) + '">' + esc(r.Status) + '</span></td>' +
+          '<td data-label="Cảnh báo">' + esc(r.Flags || '—') + '</td>' +
+          '<td data-label="Bản đồ"><a href="' + esc(mapUrl) + '" target="_blank" rel="noopener">Xem</a></td>' +
+          '<td data-label="Duyệt tay">' +
             '<button type="button" class="btn sm" data-rev="APPROVED" data-row="' + r._row + '">Duyệt</button> ' +
             '<button type="button" class="btn sm" data-rev="REJECTED" data-row="' + r._row + '">Từ chối</button>' +
           '</td>';
@@ -401,7 +498,7 @@
       var abs = sum.absent || [];
       $('#absentWrap').hidden = !abs.length;
       $('#absentBody').innerHTML = abs.map(function (a) {
-        return '<tr><td>' + esc(a.Email) + '</td><td>' + esc(a.UserCode) + '</td><td>' + esc(a.FullName) + '</td><td>' + esc(a.Unit) + '</td></tr>';
+        return '<tr><td data-label="Email">' + esc(a.Email) + '</td><td data-label="Mã NV/MSSV">' + esc(a.UserCode) + '</td><td data-label="Họ tên">' + esc(a.FullName) + '</td><td data-label="Đơn vị">' + esc(a.Unit) + '</td></tr>';
       }).join('');
     });
   }
@@ -417,6 +514,13 @@
   }
 
   function bindReportActions() {
+    $('#btnExpToggle').onclick = function () {
+      var menu = $('#repExportBtns');
+      var open = !menu.classList.contains('open');
+      menu.classList.toggle('open', open);
+      $('#btnExpToggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+
     $('#repBody').onclick = function (e) {
       var b = e.target.closest('button[data-rev]');
       if (!b || !state.currentReport) return;
@@ -428,6 +532,7 @@
         decision: b.dataset.rev
       }).then(function (r) {
         if (r.ok) { toast('Đã cập nhật trạng thái: ' + r.status); loadReport(sid); }
+        else toast('Lỗi duyệt: ' + hostErrText(r.error));
       });
     };
 
@@ -447,13 +552,17 @@
 
     $('#expXlsx').onclick = function () {
       var rep = state.currentReport;
-      if (!rep || typeof XLSX === 'undefined') return toast('Chưa tải được thư viện Excel (XLSX).');
-      var wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rep.attendance || []), 'DiemDanh');
-      if (rep.summary && rep.summary.absent && rep.summary.absent.length) {
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rep.summary.absent), 'VangMat');
-      }
-      XLSX.writeFile(wb, 'baocao-' + rep.session.sessionId + '.xlsx');
+      if (!rep) return;
+      loadScriptOnce('xlsx').then(function () {
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rep.attendance || []), 'DiemDanh');
+        if (rep.summary && rep.summary.absent && rep.summary.absent.length) {
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rep.summary.absent), 'VangMat');
+        }
+        XLSX.writeFile(wb, 'baocao-' + rep.session.sessionId + '.xlsx');
+      }).catch(function () {
+        toast('Không tải được thư viện xuất Excel (cần kết nối Internet).');
+      });
     };
 
     $('#expJson').onclick = function () {
@@ -464,30 +573,34 @@
 
     $('#expPdf').onclick = function () {
       var rep = state.currentReport;
-      if (!rep || !window.jspdf || !window.jspdf.jsPDF) return toast('Chưa tải được jsPDF.');
-      var cv = document.createElement('canvas');
-      cv.width = 1240;
-      cv.height = Math.max(900, 360 + (rep.attendance || []).length * 42);
-      var ctx = cv.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.fillStyle = '#111827';
-      ctx.font = '700 32px Arial, sans-serif';
-      ctx.fillText('BÁO CÁO ĐIỂM DANH: ' + rep.session.title, 48, 64);
-      ctx.font = '500 22px Arial, sans-serif';
-      ctx.fillStyle = '#4b5563';
-      ctx.fillText('Mã phiên: ' + rep.session.sessionId + ' · Địa điểm: ' + (rep.session.locationName || '—') + ' · Hợp lệ: ' + rep.summary.valid + ' · Sát biên: ' + rep.summary.borderline, 48, 106);
+      if (!rep) return;
+      loadScriptOnce('jspdf').then(function () {
+        var cv = document.createElement('canvas');
+        cv.width = 1240;
+        cv.height = Math.max(900, 360 + (rep.attendance || []).length * 42);
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.fillStyle = '#111827';
+        ctx.font = '700 32px Arial, sans-serif';
+        ctx.fillText('BÁO CÁO ĐIỂM DANH: ' + rep.session.title, 48, 64);
+        ctx.font = '500 22px Arial, sans-serif';
+        ctx.fillStyle = '#4b5563';
+        ctx.fillText('Mã phiên: ' + rep.session.sessionId + ' · Địa điểm: ' + (rep.session.locationName || '—') + ' · Hợp lệ: ' + rep.summary.valid + ' · Sát biên: ' + rep.summary.borderline, 48, 106);
 
-      var y = 165;
-      ctx.fillStyle = '#111827';
-      ctx.font = '600 20px Arial, sans-serif';
-      (rep.attendance || []).forEach(function (r, idx) {
-        ctx.fillText((idx + 1) + '. ' + (r.FullName || r.Email || r.UserCode) + ' | ' + r.Status + ' | ' + r.Distance_m + 'm | ' + r.Timestamp, 48, y);
-        y += 38;
+        var y = 165;
+        ctx.fillStyle = '#111827';
+        ctx.font = '600 20px Arial, sans-serif';
+        (rep.attendance || []).forEach(function (r, idx) {
+          ctx.fillText((idx + 1) + '. ' + (r.FullName || r.Email || r.UserCode) + ' | ' + r.Status + ' | ' + r.Distance_m + 'm | ' + r.Timestamp, 48, y);
+          y += 38;
+        });
+        var doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        doc.addImage(cv.toDataURL('image/png'), 'PNG', 0, 0, 210, Math.min(297, 210 * cv.height / cv.width));
+        doc.save('baocao-' + rep.session.sessionId + '.pdf');
+      }).catch(function () {
+        toast('Không tải được thư viện xuất PDF (cần kết nối Internet).');
       });
-      var doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      doc.addImage(cv.toDataURL('image/png'), 'PNG', 0, 0, 210, Math.min(297, 210 * cv.height / cv.width));
-      doc.save('baocao-' + rep.session.sessionId + '.pdf');
     };
 
     $('#btnSendSummaryNow').onclick = function () {
@@ -500,6 +613,23 @@
   }
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  function hostErrText(code) {
+    switch (code) {
+      case 'HOST_SESSION_EXPIRED': return 'Phiên đăng nhập Chủ trì đã hết hạn. Vui lòng đăng nhập lại.';
+      case 'NOT_A_HOST': return 'Tài khoản của bạn chưa có quyền Chủ trì trong bảng Hosts.';
+      case 'FORBIDDEN_SESSION': return 'Bạn không có quyền thao tác trên phiên của người khác.';
+      case 'MISSING_TITLE': return 'Vui lòng nhập tên buổi học / cuộc họp.';
+      case 'INVALID_COORDS': return 'Tọa độ GPS không hợp lệ.';
+      case 'INVALID_TIME_RANGE': return 'Thời gian kết thúc phải sau thời gian bắt đầu.';
+      case 'INVALID_PIN': return 'PIN phải gồm 6–8 chữ số.';
+      case 'INVALID_STYLE': return 'Kiểu dáng QR vượt quá dung lượng hoặc không hợp lệ.';
+      case 'SESSION_NOT_FOUND': return 'Không tìm thấy phiên điểm danh.';
+      case 'SERVER_BUSY': return 'Hệ thống đang bận, vui lòng thử lại sau vài giây.';
+      case 'INTERNAL_ERROR': return 'Hệ thống gặp sự cố tạm thời, vui lòng thử lại.';
+      default: return code || 'Lỗi không xác định.';
+    }
+  }
 
   function initTimePickers() {
     var hOpts = '';
@@ -644,15 +774,17 @@
     $('#fRequireGoogle').checked = !!s.requireGoogle;
     $('#fEmailConfirm').checked = !!s.emailConfirm;
     $('#fEmailSummary').checked = !!s.emailSummary;
-    switchTab('create');
+    switchTab('create', true);
     if (isFinite(s.lat) && isFinite(s.lng)) {
       setPickedLocation(s.lat, s.lng, null, 'Toạ độ hiện tại của phiên');
     }
+    state.formDirty = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function exitEditMode(goToList) {
     state.editingSessionId = '';
+    state.formDirty = false;
     $('#formHeading').textContent = 'Tạo phiên điểm danh mới (4 bước)';
     $('#btnCreateSession').textContent = 'Tạo phiên điểm danh';
     $('#btnCancelEdit').hidden = true;
@@ -664,11 +796,19 @@
     validateTimePickers();
     $('#fPin').value = '';
     $('#fPin').placeholder = 'Để trống nếu không dùng PIN';
-    if (goToList) switchTab('list');
+    if (goToList) switchTab('list', true);
   }
 
   function bindCreateForm() {
     initTimePickers();
+    $('#tabCreate').addEventListener('input', function () { state.formDirty = true; });
+    $('#tabCreate').addEventListener('change', function () { state.formDirty = true; });
+    window.addEventListener('beforeunload', function (e) {
+      if (state.formDirty && !$('#hostWorkspace').hidden) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
     $('#fQrMode').onchange = function () {
       var isRot = $('#fQrMode').value === 'rotating';
       $('#rotSecBox').hidden = !isRot;
@@ -678,7 +818,9 @@
       $('#rosterBox').hidden = $('#fAccessMode').value !== 'roster';
     };
     $('#btnGenHostPin').onclick = function () {
-      $('#fPin').value = String(Math.floor(1000 + Math.random() * 9000));
+      var buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      $('#fPin').value = String(100000 + (buf[0] % 900000));
     };
     $('#btnMyGps').onclick = captureHostGps;
     $('#btnFindAddr').onclick = searchAddressOrCoords;
@@ -721,7 +863,13 @@
     };
 
     $('#btnCancelEdit').onclick = function () {
-      exitEditMode(true);
+      if (state.formDirty) {
+        showConfirmModal('Hủy chỉnh sửa', 'Bạn có thay đổi chưa lưu. Bỏ thay đổi và quay về danh sách phiên?', function () {
+          exitEditMode(true);
+        });
+      } else {
+        exitEditMode(true);
+      }
     };
 
     $('#btnCreateSession').onclick = function () {
@@ -731,6 +879,8 @@
       if (!isFinite(lat) || !isFinite(lng)) return toast('Vui lòng chọn vị trí trên bản đồ hoặc bấm "Tôi đang ở đây".');
       var timeCheck = validateTimePickers();
       if (!timeCheck.ok) return toast('Thời gian kết thúc phải sau thời gian bắt đầu!');
+      var pinVal = $('#fPin').value.trim();
+      if (pinVal && !/^\d{6,8}$/.test(pinVal)) return toast('PIN phải gồm 6–8 chữ số.');
 
       var btn = $('#btnCreateSession');
       btn.disabled = true;
@@ -757,7 +907,7 @@
           twoPhase: $('#fTwoPhase').checked
         }).then(function (res) {
           btn.disabled = false;
-          if (!res.ok) return toast(res.error === 'INVALID_TIME_RANGE' ? 'Thời gian kết thúc phải sau thời gian bắt đầu!' : ('Lỗi cập nhật phiên: ' + res.error));
+          if (!res.ok) return toast(res.error === 'INVALID_TIME_RANGE' ? 'Thời gian kết thúc phải sau thời gian bắt đầu!' : ('Lỗi cập nhật phiên: ' + hostErrText(res.error)));
           toast('Đã lưu thay đổi phiên ' + editSid + '.');
           exitEditMode(true);
           loadSessions();
@@ -789,10 +939,11 @@
         roster: $('#fAccessMode').value === 'roster' ? parseRoster($('#fRoster').value) : []
       }).then(function (res) {
         btn.disabled = false;
-        if (!res.ok) return toast(res.error === 'INVALID_TIME_RANGE' ? 'Thời gian kết thúc phải sau thời gian bắt đầu!' : ('Lỗi tạo phiên: ' + res.error));
+        if (!res.ok) return toast(res.error === 'INVALID_TIME_RANGE' ? 'Thời gian kết thúc phải sau thời gian bắt đầu!' : ('Lỗi tạo phiên: ' + hostErrText(res.error)));
+        state.formDirty = false;
         toast('Đã tạo phiên ' + res.sessionId + ' (bán kính ' + res.effectiveRadius + 'm).');
         loadSessions();
-        switchTab('list');
+        switchTab('list', true);
       }).catch(function (e) {
         btn.disabled = false;
         toast('Lỗi: ' + e.message);
@@ -826,30 +977,33 @@
 
   function readSpreadsheetFile(file, onDone) {
     if (!file) return;
-    if (typeof XLSX === 'undefined') return toast('Chưa tải được thư viện đọc Excel (XLSX).');
-    var r = new FileReader();
-    r.onload = function () {
-      try {
-        var wb = XLSX.read(new Uint8Array(r.result), { type: 'array' });
-        var sheet = wb.Sheets[wb.SheetNames[0]];
-        var rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-        var lines = [];
-        rows.forEach(function (row, idx) {
-          if (!row || !row.length) return;
-          var joined = row.join(' ').toLowerCase();
-          if (idx === 0 && (joined.indexOf('email') >= 0 || joined.indexOf('họ tên') >= 0)) return;
-          var c0 = String(row[0] || '').trim();
-          var c1 = String(row[1] || '').trim();
-          var c2 = String(row[2] || '').trim();
-          var c3 = String(row[3] || '').trim();
-          if (c0 || c1 || c2) lines.push([c0, c1, c2, c3].join(', '));
-        });
-        onDone(lines.join('\n'), lines.length);
-      } catch (err) {
-        toast('Không đọc được file này. Hãy dùng .xlsx hoặc .csv hợp lệ.');
-      }
-    };
-    r.readAsArrayBuffer(file);
+    loadScriptOnce('xlsx').then(function () {
+      var r = new FileReader();
+      r.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(r.result), { type: 'array' });
+          var sheet = wb.Sheets[wb.SheetNames[0]];
+          var rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+          var lines = [];
+          rows.forEach(function (row, idx) {
+            if (!row || !row.length) return;
+            var joined = row.join(' ').toLowerCase();
+            if (idx === 0 && (joined.indexOf('email') >= 0 || joined.indexOf('họ tên') >= 0)) return;
+            var c0 = String(row[0] || '').trim();
+            var c1 = String(row[1] || '').trim();
+            var c2 = String(row[2] || '').trim();
+            var c3 = String(row[3] || '').trim();
+            if (c0 || c1 || c2) lines.push([c0, c1, c2, c3].join(', '));
+          });
+          onDone(lines.join('\n'), lines.length);
+        } catch (err) {
+          toast('Không đọc được file này. Hãy dùng .xlsx hoặc .csv hợp lệ.');
+        }
+      };
+      r.readAsArrayBuffer(file);
+    }).catch(function () {
+      toast('Không tải được thư viện đọc Excel (cần kết nối Internet).');
+    });
   }
 
   function loadGroups(silent) {
@@ -900,7 +1054,7 @@
         groupName: name,
         members: members
       }).then(function (res) {
-        if (!res.ok) return toast('Lỗi lưu nhóm: ' + res.error);
+        if (!res.ok) return toast('Lỗi lưu nhóm: ' + hostErrText(res.error));
         state.editingGroupId = '';
         $('#gName').value = '';
         $('#gMembers').value = '';
@@ -936,17 +1090,21 @@
     $('#btnRefreshAnalytics').onclick = loadAnalytics;
     $('#btnExportAnalyticsXlsx').onclick = function () {
       var ana = state.currentAnalytics;
-      if (!ana || typeof XLSX === 'undefined') return toast('Chưa có dữ liệu tổng hợp hoặc thiếu XLSX.');
-      var wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ana.perPerson || []), 'ChuyenCanNguoi');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ana.perSession || []), 'ThongKeBuoi');
-      XLSX.writeFile(wb, 'tong-hop-chuyen-can.xlsx');
+      if (!ana) return toast('Chưa có dữ liệu tổng hợp.');
+      loadScriptOnce('xlsx').then(function () {
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ana.perPerson || []), 'ChuyenCanNguoi');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ana.perSession || []), 'ThongKeBuoi');
+        XLSX.writeFile(wb, 'tong-hop-chuyen-can.xlsx');
+      }).catch(function () {
+        toast('Không tải được thư viện xuất Excel (cần kết nối Internet).');
+      });
     };
   }
 
   function loadAnalytics() {
     hostApi({ action: 'getAnalytics' }).then(function (res) {
-      if (!res.ok) return toast('Lỗi tải tổng hợp: ' + res.error);
+      if (!res.ok) return toast('Lỗi tải tổng hợp: ' + hostErrText(res.error));
       var a = res.analytics;
       state.currentAnalytics = a;
       $('#anaStats').innerHTML =
@@ -956,13 +1114,13 @@
         '<div class="stat-box"><span>Số người tham gia</span><strong>' + a.perPerson.length + '</strong></div>';
 
       $('#anaPersonBody').innerHTML = (a.perPerson || []).map(function (p) {
-        return '<tr><td><b>' + esc(p.fullName) + '</b></td><td>' + esc(p.email || p.userCode) + '</td><td>' +
-          esc(p.unit) + '</td><td>' + p.attended + '/' + p.totalSessions + '</td><td><b>' + p.ratePct + '%</b></td><td>' + p.checkins + '</td></tr>';
+        return '<tr><td data-label="Họ tên"><b>' + esc(p.fullName) + '</b></td><td data-label="Email / Mã">' + esc(p.email || p.userCode) + '</td><td data-label="Đơn vị">' +
+          esc(p.unit) + '</td><td data-label="Số buổi có mặt">' + p.attended + '/' + p.totalSessions + '</td><td data-label="Tỷ lệ"><b>' + p.ratePct + '%</b></td><td data-label="Tổng lượt quét">' + p.checkins + '</td></tr>';
       }).join('');
 
       $('#anaSessionBody').innerHTML = (a.perSession || []).map(function (s) {
-        return '<tr><td><b>' + esc(s.title) + '</b></td><td>' + esc(s.locationName || '—') + '</td><td>' +
-          (s.twoPhase ? '2 lượt' : '1 lượt') + '</td><td>' + s.validCount + '</td><td>' + s.rejectedCount + '</td></tr>';
+        return '<tr><td data-label="Tên buổi"><b>' + esc(s.title) + '</b></td><td data-label="Địa điểm">' + esc(s.locationName || '—') + '</td><td data-label="Loại">' +
+          (s.twoPhase ? '2 lượt' : '1 lượt') + '</td><td data-label="Hợp lệ">' + s.validCount + '</td><td data-label="Từ chối / Ngoài vùng">' + s.rejectedCount + '</td></tr>';
       }).join('');
     });
   }

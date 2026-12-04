@@ -64,21 +64,21 @@
         <ol class="g-list">
           <li>Nhập <b>Tên buổi họp/học</b> và <b>Tên phòng</b>.</li>
           <li>Bấm nút đỏ <b>Tôi đang ở đây (Lấy GPS 8s)</b> (hoặc chấm bản đồ / tìm địa chỉ). Hệ thống tự đặt bán kính tối thiểu <code>30m</code>.</li>
-          <li>Chọn kiểu QR: <b>QR xoay chiếu màn hình</b> (nếu có máy chiếu) hoặc <b>QR cố định + PIN 4 số</b> (nếu in giấy dán).</li>
+          <li>Chọn kiểu QR: <b>QR xoay chiếu màn hình</b> (nếu có máy chiếu) hoặc <b>QR cố định + PIN 6 số</b> (nếu in giấy dán).</li>
           <li>Chọn <b>Phiên mở</b> hoặc <b>Theo danh sách (Roster)</b>, kiểm tra mục Email (mặc định đã tắt mail từng người, chỉ bật mail tổng kết cho chủ trì) → bấm <b>Tạo phiên điểm danh</b>.</li>
         </ol>
       </div>
       <div class="step-section">
         <div class="step-head"><span class="step-num">3</span><span>Chiếu mã hoặc In Poster &amp; Xuất báo cáo</span></div>
         <ol class="g-list">
-          <li>Ở tab <b>Danh sách phiên</b>: bấm <b>Chiếu QR xoay</b> để mở màn hình máy chiếu (bấm <b>Toàn màn hình</b>), hoặc bấm <b>Mở QR Studio</b> để thêm logo, bấm <b>Quét thử</b> rồi xuất PNG / PDF Poster.</li>
+          <li>Ở tab <b>Danh sách phiên</b>: bấm <b>Chiếu QR xoay</b> để mở màn hình máy chiếu (bấm <b>Toàn màn hình</b>), hoặc bấm <b>Thiết kế QR / Poster</b> trên từng phiên để thêm logo, bấm <b>Quét thử</b> rồi lưu kiểu cho phiên và xuất PNG / PDF Poster.</li>
           <li>Trong buổi: bấm <b>Báo cáo &amp; Duyệt</b> để duyệt các ca sát biên (<code>BORDERLINE</code>), hoặc bấm <b>+20m bán kính</b> nếu GPS trong nhà quá yếu.</li>
           <li>Cuối buổi: bấm <b>Xuất Excel (.xlsx)</b> / <b>PDF</b> / <b>Gửi email tổng kết ngay</b>, rồi bấm <b>Đóng phiên</b>.</li>
         </ol>
       </div>
       <div class="row">
         <a class="btn p" href="host.html">Đi tới trang Chủ trì ngay</a>
-        <a class="btn" data-host-only hidden href="qr-studio.html">Đi tới QR Studio</a>
+        <a class="btn" data-host-only hidden href="qr-studio.html">Mở Công cụ QR chung</a>
       </div>
     </div>
   </div>
@@ -97,7 +97,7 @@
         <div class="step-head"><span class="step-num">2</span><span>Điền thông tin &amp; Bật GPS</span></div>
         <ol class="g-list">
           <li>Đăng nhập Google (nếu muốn) hoặc nhập <b>Họ tên + Mã NV/MSSV</b>.</li>
-          <li>Nhập <b>Mã PIN 4 số</b> (nếu chủ trì đọc tại phòng) và tick đồng ý lấy vị trí GPS.</li>
+          <li>Nhập <b>Mã PIN 6 số</b> (nếu chủ trì đọc tại phòng) và tick đồng ý lấy vị trí GPS.</li>
           <li>Bấm <b>Lấy vị trí GPS &amp; Điểm danh ngay</b> và giữ yên máy 4 giây.</li>
         </ol>
       </div>
@@ -121,6 +121,7 @@
   <a data-nav="guide" href="guide.html">Hướng dẫn</a>
 </nav>
 
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="js/qr-scanner.js"></script>
 <script src="js/nav.js"></script>
 <script>

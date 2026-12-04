@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" integrity="sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz" crossorigin="anonymous"></script>
 <style>
 :root {
   --bg: #f8fafc;
@@ -218,7 +218,7 @@ body {
         return new URL('checkin.html', location.href).href;
       }
     } catch (e) {}
-    return 'https://example.github.io/diemdanh/checkin.html';
+    return '';
   })();
 
   $('#dispTitle').textContent = title;
@@ -267,6 +267,38 @@ body {
   var lastSlot = -1;
   var currentToken = '';
   var fetching = false;
+  var clockOffsetMs = 0;
+  var retryDelayMs = 2000;
+  var retryTimer = 0;
+  var wakeLockObj = null;
+
+  function requestWakeLock() {
+    try {
+      if (navigator.wakeLock && navigator.wakeLock.request) {
+        navigator.wakeLock.request('screen').then(function (wl) {
+          wakeLockObj = wl;
+          if (wl && wl.addEventListener) {
+            wl.addEventListener('release', function () { wakeLockObj = null; });
+          }
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function syncServerClock() {
+    if (!apiUrl) return;
+    fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'ping' })
+    }).then(function (r) {
+      return r.json();
+    }).then(function (j) {
+      if (j && j.ok && isFinite(j.serverTime)) {
+        clockOffsetMs = Number(j.serverTime) - Date.now();
+      }
+    }).catch(function () {});
+  }
 
   function demoTokenForSlot(slot) {
     var x = ((slot * 2654435761) >>> 0).toString(36).toUpperCase();
@@ -290,9 +322,20 @@ body {
     }
   }
 
+  function scheduleRetry(slot) {
+    clearTimeout(retryTimer);
+    if (paused) return;
+    var delay = retryDelayMs;
+    retryDelayMs = Math.min(15000, retryDelayMs * 2);
+    retryTimer = setTimeout(function () {
+      if (!paused) fetchServerToken(slot);
+    }, delay);
+  }
+
   function fetchServerToken(slot) {
     if (fetching) return;
     fetching = true;
+    clearTimeout(retryTimer);
     fetch(apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -302,23 +345,34 @@ body {
     }).then(function (j) {
       fetching = false;
       if (j && j.ok && j.token) {
+        retryDelayMs = 2000;
+        if (j.style && typeof j.style === 'object') {
+          Object.assign(state, Presets.PresetStore ? Presets.PresetStore.pickStyle(j.style) : j.style, {
+            type: 'attendance',
+            attBaseUrl: baseUrl,
+            attSessionId: sessionId,
+            attMode: 'rotating'
+          });
+        }
         $('#modeBadge').className = 'badge live';
         $('#modeBadge').textContent = 'Đang phát trực tiếp (Apps Script)';
         renderQr(j.token);
       } else {
         $('#modeBadge').className = 'badge demo';
-        $('#modeBadge').textContent = 'Lỗi lấy token: ' + ((j && j.error) || 'UNKNOWN');
+        $('#modeBadge').textContent = 'Lỗi lấy token: ' + ((j && j.error) || 'UNKNOWN') + ' — đang thử lại…';
+        scheduleRetry(slot);
       }
     }).catch(function () {
       fetching = false;
       $('#modeBadge').className = 'badge demo';
       $('#modeBadge').textContent = 'Mất kết nối mạng — đang thử lại…';
+      scheduleRetry(slot);
     });
   }
 
   function tick() {
     if (paused) return;
-    var nowSec = Date.now() / 1000;
+    var nowSec = (Date.now() + clockOffsetMs) / 1000;
     var slot = Math.floor(nowSec / rotateSec);
     var remain = Math.max(0, rotateSec - (nowSec - slot * rotateSec));
     var pct = Math.max(0, Math.min(100, (remain / rotateSec) * 100));
@@ -339,6 +393,12 @@ body {
   $('#btnPause').onclick = function () {
     paused = !paused;
     $('#btnPause').textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
+    if (paused) {
+      clearTimeout(retryTimer);
+    } else {
+      lastSlot = -1;
+      tick();
+    }
   };
 
   $('#btnTheme').onclick = function () {
@@ -354,6 +414,21 @@ body {
     }
   };
 
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      requestWakeLock();
+      if (!paused) {
+        lastSlot = -1;
+        tick();
+      }
+    }
+  });
+
+  requestWakeLock();
+  if (apiUrl) {
+    syncServerClock();
+    setInterval(syncServerClock, 5 * 60 * 1000);
+  }
   tick();
   setInterval(tick, 250);
 })();

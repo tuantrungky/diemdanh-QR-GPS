@@ -5,9 +5,16 @@ var CFG = {
   R_MIN: 30,            // bán kính tối thiểu (m)
   R_MAX: 150,           // trần bán kính (m)
   MAX_USER_ACC: 80,     // từ chối nếu độ chính xác máy người điểm danh > ngưỡng (m)
-  ACC_CREDIT_CAP: 50,   // tối đa sai số được "trừ" vào khoảng cách (m)
-  BORDER_BAND: 15       // vùng sát biên → BORDERLINE (m)
+  BORDER_BAND: 15,      // vùng sát biên → BORDERLINE (m)
+  TICKET_TTL_SEC: 90,   // thời sống vé điền form (giây)
+  PIN_SESSION_MAX_FAILS: 30,  // tổng số lần sai PIN tối đa theo phiên trong cửa sổ khóa
+  PIN_SESSION_WINDOW_SEC: 600 // cửa sổ đếm sai PIN theo phiên (giây)
 };
+
+/** PIN mới phải gồm 6–8 chữ số (phiên cũ 4 số vẫn so khớp hash bình thường). */
+function isValidPin_(pin) {
+  return /^\d{6,8}$/.test(String(pin));
+}
 
 function haversine_(lat1, lng1, lat2, lng2) {
   var R = 6371000, rad = Math.PI / 180;
@@ -35,8 +42,8 @@ function evalLocation_(session, lat, lng, accuracy) {
   var R = effectiveRadius_(session.hostAccuracy, session.radius);
   var d = haversine_(session.lat, session.lng, lat, lng);
   if (accuracy > CFG.MAX_USER_ACC) return { status: 'LOW_ACCURACY', distance: Math.round(d), effective: R };
-  var eff = d - Math.min(accuracy, CFG.ACC_CREDIT_CAP);
-  var status = eff <= R - CFG.BORDER_BAND ? 'VALID' : eff <= R ? 'BORDERLINE' : 'OUT_OF_RANGE';
+  // Dùng khoảng cách thô: sai số GPS do người điểm danh tự khai không được bù vào.
+  var status = d <= R - CFG.BORDER_BAND ? 'VALID' : d <= R ? 'BORDERLINE' : 'OUT_OF_RANGE';
   return { status: status, distance: Math.round(d), effective: R };
 }
 
@@ -70,10 +77,10 @@ function tokenValidShort_(hmacFn, secret, sessionId, token, nowMs, rotateSec) {
 }
 
 /**
- * Cấp vé điền form ngắn hạn (mặc định 120s) sau khi người tham dự quét đúng QR xoay đang chạy.
+ * Cấp vé điền form ngắn hạn (mặc định CFG.TICKET_TTL_SEC = 90s) sau khi người tham dự quét đúng QR xoay đang chạy.
  */
 function issueFillTicket_(hmacFn, secret, sessionId, nowMs, ttlSec) {
-  var ttl = Math.max(30, Number(ttlSec) || 120);
+  var ttl = Math.max(30, Number(ttlSec) || CFG.TICKET_TTL_SEC);
   var expMs = nowMs + ttl * 1000;
   var sig = String(hmacFn(secret, 'TICKET|' + sessionId + '|' + expMs)).slice(0, 16).toUpperCase();
   return { ticket: expMs + '.' + sig, expiresAt: expMs, ttlSec: ttl };
@@ -115,7 +122,7 @@ function verifyHostToken_(hmacFn, secret, token, nowMs) {
 /** Gắn cờ bất thường (chỉ gắn cờ, không chặn). rows: các dòng Attendance của phiên. */
 function anomalyFlags_(row, rows) {
   var flags = [];
-  if (row.accuracy > 0 && row.accuracy < 1) flags.push('ACC_TOO_PERFECT');
+  if (row.accuracy >= 0 && row.accuracy < 1) flags.push('ACC_TOO_PERFECT');
   var same = rows.filter(function (r) { return r.lat === row.lat && r.lng === row.lng && r.email !== row.email; });
   if (same.length >= 2) flags.push('SAME_COORD_MANY');
   var dev = rows.filter(function (r) { return r.deviceHash && r.deviceHash === row.deviceHash && r.email !== row.email; });
@@ -123,13 +130,61 @@ function anomalyFlags_(row, rows) {
   return flags;
 }
 
+/** Chuẩn hóa thời gian phiên: nếu không có múi giờ (YYYY-MM-DDTHH:mm[:ss]) hiểu là +07:00 (Việt Nam). */
+function parseSessionTimeMs_(val) {
+  if (typeof val === 'number') return val;
+  var s = String(val === undefined || val === null ? '' : val).trim();
+  if (!s) return NaN;
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/.test(s)) {
+    s = s.replace(' ', 'T') + '+07:00';
+  }
+  return Date.parse(s);
+}
+
+/** Danh sách khóa kiểu QR hợp lệ lưu ở server (loại bỏ logoCustom quá lớn). */
+var STYLE_WHITELIST = [
+  'ec', 'dot', 'eyeFrame', 'eyeBall',
+  'fgMode', 'c1', 'c2', 'angle',
+  'eyeColorMode', 'eyeColor', 'eyeC1', 'eyeC2', 'eyeC3',
+  'bgMode', 'bg', 'bg2', 'bgClear', 'quiet', 'radius',
+  'frame', 'fhead', 'ftext', 'fcolor',
+  'logoGroup', 'logoId', 'logoScale', 'logoShape'
+];
+
+/** Kiểm tra và làm sạch styleJson (<= 4KB, chỉ giữ khóa whitelist kiểu nguyên thủy). */
+function sanitizeStyleJson_(raw) {
+  if (raw === undefined || raw === null || raw === '') {
+    return { ok: true, json: '', style: null };
+  }
+  var obj = raw;
+  if (typeof raw === 'string') {
+    if (raw.length > 4096) return { ok: false, error: 'INVALID_STYLE' };
+    try { obj = JSON.parse(raw); } catch (e) { return { ok: false, error: 'INVALID_STYLE' }; }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    return { ok: false, error: 'INVALID_STYLE' };
+  }
+  var clean = {};
+  for (var i = 0; i < STYLE_WHITELIST.length; i++) {
+    var k = STYLE_WHITELIST[i];
+    if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+    var v = obj[k];
+    if (typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) {
+      clean[k] = v;
+    }
+  }
+  var json = JSON.stringify(clean);
+  if (json.length > 4096) return { ok: false, error: 'INVALID_STYLE' };
+  return { ok: true, json: json, style: clean };
+}
+
 /** Kiểm tra thời gian kết thúc phải sau thời gian bắt đầu (nếu cả 2 đều có). */
 function validateTimeRange_(startTime, endTime) {
   var sRaw = String(startTime || '').trim();
   var eRaw = String(endTime || '').trim();
   if (!sRaw || !eRaw) return { ok: true };
-  var st = Date.parse(sRaw);
-  var en = Date.parse(eRaw);
+  var st = parseSessionTimeMs_(sRaw);
+  var en = parseSessionTimeMs_(eRaw);
   if (!isFinite(st) || !isFinite(en)) return { ok: true };
   if (en <= st) return { ok: false, code: 'INVALID_TIME_RANGE' };
   return { ok: true };
@@ -140,25 +195,30 @@ function validateSessionWindow_(session, nowMs) {
   var active = session.active === true || String(session.active).toLowerCase() === 'true';
   if (!active) return { ok: false, code: 'SESSION_INACTIVE' };
   if (session.startTime) {
-    var st = typeof session.startTime === 'number' ? session.startTime : Date.parse(session.startTime);
+    var st = parseSessionTimeMs_(session.startTime);
     if (isFinite(st) && nowMs < st) return { ok: false, code: 'NOT_STARTED' };
   }
   if (session.endTime) {
-    var en = typeof session.endTime === 'number' ? session.endTime : Date.parse(session.endTime);
+    var en = parseSessionTimeMs_(session.endTime);
     if (isFinite(en) && nowMs > en) return { ok: false, code: 'ENDED' };
   }
   return { ok: true, code: 'OK' };
 }
 
 /** Đối chiếu danh sách Roster (theo email hoặc mã nhân viên/sinh viên, không phân biệt hoa thường). */
+/** Chuẩn hóa mã người dùng để so khớp: bỏ mọi khoảng trắng, hạ chữ thường. */
+function normalizeCode_(code) {
+  return String(code == null ? '' : code).replace(/\s+/g, '').toLowerCase();
+}
+
 function checkRosterMatch_(rosterRows, email, userCode) {
   var em = String(email || '').trim().toLowerCase();
-  var cd = String(userCode || '').trim().toLowerCase();
+  var cd = normalizeCode_(userCode);
   if (!em && !cd) return null;
   for (var i = 0; i < rosterRows.length; i++) {
     var r = rosterRows[i];
     var rEm = String(r.Email || r.email || '').trim().toLowerCase();
-    var rCd = String(r.UserCode || r.userCode || '').trim().toLowerCase();
+    var rCd = normalizeCode_(r.UserCode || r.userCode);
     if (em && rEm && em === rEm) return r;
     if (cd && rCd && cd === rCd) return r;
   }
@@ -186,7 +246,7 @@ function summarizeAttendance_(attendanceRows, rosterRows, twoPhase) {
     if (st === 'VALID' || st === 'BORDERLINE' || st === 'APPROVED') {
       if (ph === 'OUT') countOut++; else countIn++;
       var em = String(a.Email || a.email || '').trim().toLowerCase();
-      var cd = String(a.UserCode || a.userCode || '').trim().toLowerCase();
+      var cd = normalizeCode_(a.UserCode || a.userCode);
       if (em) presentEmails[em] = true;
       if (cd) presentCodes[cd] = true;
       var uKey = em || cd || String(a.FullName || '').trim().toLowerCase();
@@ -208,7 +268,7 @@ function summarizeAttendance_(attendanceRows, rosterRows, twoPhase) {
   for (var j = 0; j < rList.length; j++) {
     var r = rList[j];
     var rEm = String(r.Email || r.email || '').trim().toLowerCase();
-    var rCd = String(r.UserCode || r.userCode || '').trim().toLowerCase();
+    var rCd = normalizeCode_(r.UserCode || r.userCode);
     var hit = (rEm && presentEmails[rEm]) || (rCd && presentCodes[rCd]);
     if (!hit) absent.push(r);
   }

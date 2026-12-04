@@ -14,10 +14,19 @@ assert.ok(Math.abs(ctx.haversine_(S.lat, S.lng, S.lat + off(100), S.lng) - 100) 
 // đánh giá vị trí (R=30, biên 15..30)
 const ev = (m, acc) => ctx.evalLocation_(S, S.lat + off(m), S.lng, acc).status;
 assert.strictEqual(ev(0, 10), 'VALID');
-assert.strictEqual(ev(20, 5), 'VALID');        // 20-5=15
-assert.strictEqual(ev(35, 5), 'BORDERLINE');   // 30
-assert.strictEqual(ev(50, 5), 'OUT_OF_RANGE'); // 45
+assert.strictEqual(ev(10, 5), 'VALID');
+assert.strictEqual(ev(14, 5), 'VALID');
+assert.strictEqual(ev(20, 5), 'BORDERLINE');
+assert.strictEqual(ev(29, 5), 'BORDERLINE');
+assert.strictEqual(ev(35, 5), 'OUT_OF_RANGE');
+assert.strictEqual(ev(40, 50), 'OUT_OF_RANGE'); // không còn tín dụng độ chính xác
 assert.strictEqual(ev(10, 120), 'LOW_ACCURACY');
+assert.strictEqual(ctx.CFG.ACC_CREDIT_CAP, undefined);
+// PIN
+assert.ok(ctx.isValidPin_('123456') && ctx.isValidPin_('12345678'));
+['1234', '12345', '123456789', 'abcdef', '12 456', ''].forEach(p => assert.ok(!ctx.isValidPin_(p), p));
+// accuracy = 0 bị gắn cờ
+assert.ok(ctx.anomalyFlags_({ email: 'z', lat: 1, lng: 2, accuracy: 0, deviceHash: 'q' }, []).indexOf('ACC_TOO_PERFECT') >= 0);
 assert.strictEqual(ctx.evalLocation_(S, NaN, 0, 5).status, 'BAD_INPUT');
 assert.strictEqual(ctx.evalLocation_(S, 91, 0, 5).status, 'BAD_INPUT');
 // token xoay
@@ -110,10 +119,11 @@ assert.strictEqual(ana.perPerson[0].attended, 2);
 assert.strictEqual(ana.perPerson[0].ratePct, 100);
 
 // issueFillTicket_ & verifyFillTicket_
-const ft = ctx.issueFillTicket_(hm, 'sec', 'S1', now, 120);
+const ft = ctx.issueFillTicket_(hm, 'sec', 'S1', now);
+assert.strictEqual(ft.ttlSec, 90);
 assert.ok(ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 60000));
-assert.ok(ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 120000));
-assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 121000)); // hết hạn
+assert.ok(ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 90000));
+assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 91000)); // hết hạn
 assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S2', ft.ticket, now + 1000));   // sai session
 assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket + 'A', now + 1000)); // giả mạo
 
@@ -132,3 +142,35 @@ assert.strictEqual(ctx.validateTimeRange_('', '2026-12-04T14:00').ok, true);
 assert.strictEqual(ctx.validateTimeRange_('2026-12-04T14:00', '').ok, true);
 
 console.log('OK: tất cả test Core đạt');
+
+assert.strictEqual(ctx.normalizeCode_(' Sv 001 '), 'sv001');
+assert.ok(ctx.checkRosterMatch_([{ UserCode: 'SV001' }], '', ' sv 001'));
+console.log('OK: normalizeCode_');
+
+// parseSessionTimeMs_ (+07:00 mặc định khi thiếu múi giờ)
+assert.strictEqual(ctx.parseSessionTimeMs_('2026-12-04T08:00'), Date.parse('2026-12-04T08:00+07:00'));
+assert.strictEqual(ctx.parseSessionTimeMs_('2026-12-04 08:00:30'), Date.parse('2026-12-04T08:00:30+07:00'));
+assert.strictEqual(ctx.parseSessionTimeMs_('2026-12-04T08:00Z'), Date.parse('2026-12-04T08:00Z'));
+assert.ok(Number.isNaN(ctx.parseSessionTimeMs_('')));
+assert.strictEqual(ctx.parseSessionTimeMs_(123456789), 123456789);
+
+// summarizeAttendance_ dùng normalizeCode_ khi khớp Roster
+const sumNorm = ctx.summarizeAttendance_(
+  [{ Email: '', UserCode: ' sv 01 ', Status: 'VALID' }],
+  [{ Email: '', UserCode: 'SV01', FullName: 'A' }]
+);
+assert.strictEqual(sumNorm.absent.length, 0);
+
+// sanitizeStyleJson_
+assert.strictEqual(ctx.sanitizeStyleJson_('').style, null);
+assert.strictEqual(ctx.sanitizeStyleJson_(null).ok, true);
+const stGood = ctx.sanitizeStyleJson_({ c1: '#111111', radius: 4, bgClear: true, logoCustom: 'data:image/png;base64,AAA', evil: 'x' });
+assert.strictEqual(stGood.ok, true);
+assert.strictEqual(stGood.style.c1, '#111111');
+assert.strictEqual(stGood.style.logoCustom, undefined);
+assert.strictEqual(stGood.style.evil, undefined);
+assert.strictEqual(ctx.sanitizeStyleJson_('not json').ok, false);
+assert.strictEqual(ctx.sanitizeStyleJson_([1, 2]).ok, false);
+assert.strictEqual(ctx.sanitizeStyleJson_('{"c1":"' + 'a'.repeat(4100) + '"}').ok, false);
+assert.strictEqual(ctx.sanitizeStyleJson_({ ftext: 'x'.repeat(4100) }).ok, false);
+console.log('OK: parseSessionTimeMs_ & sanitizeStyleJson_');

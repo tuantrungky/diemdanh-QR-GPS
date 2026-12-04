@@ -52,7 +52,10 @@ function doPost(e) {
         return json_({ ok: false, error: 'UNKNOWN_ACTION' });
     }
   } catch (err) {
-    return json_({ ok: false, error: String(err && err.message ? err.message : err) });
+    var msg = String(err && err.message ? err.message : err);
+    if (/^[A-Z][A-Z0-9_]*$/.test(msg)) return json_({ ok: false, error: msg });
+    console.error(err);
+    return json_({ ok: false, error: 'INTERNAL_ERROR' });
   }
 }
 
@@ -136,7 +139,7 @@ function getSessionPublic_(req) {
     if (!tok) {
       tokenStatus = 'MISSING';
     } else if (tokenValidShort_(hmacHex_, getServerSecret_(), s.SessionId, tok, nowMs, rotateSec)) {
-      var tk = issueFillTicket_(hmacHex_, getServerSecret_(), s.SessionId, nowMs, 120);
+      var tk = issueFillTicket_(hmacHex_, getServerSecret_(), s.SessionId, nowMs, CFG.TICKET_TTL_SEC);
       tokenStatus = 'VALID';
       fillTicket = tk.ticket;
       tokenExpiresInSec = tk.ttlSec;
@@ -173,8 +176,28 @@ function getSessionPublic_(req) {
 
 function submitCheckin_(req) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(15000);
   try {
+    lock.waitLock(15000);
+  } catch (e) {
+    return { ok: false, error: 'SERVER_BUSY' };
+  }
+  var res;
+  var pending = null;
+  try {
+    res = submitCheckinCore_(req, function (sess, rec) { pending = { s: sess, rec: rec }; });
+  } finally {
+    lock.releaseLock();
+  }
+  // Gửi email SAU khi đã nhả khóa; lỗi email không được làm hỏng kết quả điểm danh.
+  if (pending && res && res.ok) {
+    try { res.mailSent = !!sendCheckinConfirmation_(pending.s, pending.rec); } catch (e2) { res.mailSent = false; }
+  }
+  return res;
+}
+
+/** Phần kiểm tra + ghi; PHẢI gọi trong script lock. */
+function submitCheckinCore_(req, queueMail) {
+  {
     var s = findSession_(req.sessionId);
     var nowMs = Date.now();
     var win = validateSessionWindow_({
@@ -197,13 +220,16 @@ function submitCheckin_(req) {
     if (qrMode === 'static' && pinHash) {
       var pinCache = CacheService.getScriptCache();
       var pinKey = 'PIN_FAIL|' + s.SessionId + '|' + String(req.deviceHash || 'anon');
+      var pinSessKey = 'PIN_FAIL_S|' + s.SessionId;
       var failCount = Number(pinCache.get(pinKey) || 0);
-      if (failCount >= 5) return { ok: false, error: 'PIN_LOCKED' };
+      var sessFails = Number(pinCache.get(pinSessKey) || 0);
+      if (failCount >= 5 || sessFails >= CFG.PIN_SESSION_MAX_FAILS) return { ok: false, error: 'PIN_LOCKED' };
 
       var pinInput = String(req.pin || '').trim();
       if (!pinInput) return { ok: false, error: 'PIN_REQUIRED' };
       if (sha256Hex_(s.SessionId + '|' + pinInput) !== pinHash) {
         pinCache.put(pinKey, String(failCount + 1), 600);
+        pinCache.put(pinSessKey, String(sessFails + 1), CFG.PIN_SESSION_WINDOW_SEC);
         return { ok: false, error: 'PIN_INVALID' };
       }
       pinCache.remove(pinKey);
@@ -224,9 +250,7 @@ function submitCheckin_(req) {
     var unit = String(req.unit || '').trim();
 
     var accessMode = String(s.AccessMode || 'open').toLowerCase();
-    var roster = readObjects_('Roster').filter(function (r) {
-      return String(r.SessionId) === String(s.SessionId);
-    });
+    var roster = readObjectsBySession_('Roster', s.SessionId);
 
     if (accessMode === 'roster') {
       var matched = reqGoogle ? checkRosterMatch_(roster, email, '') : checkRosterMatch_(roster, email, userCode);
@@ -244,9 +268,7 @@ function submitCheckin_(req) {
     var twoPhase = toBool_(s.TwoPhase);
     var phase = twoPhase ? (String(s.CurrentPhase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN') : 'IN';
 
-    var sessionAtt = readObjects_('Attendance').filter(function (a) {
-      return String(a.SessionId) === String(s.SessionId);
-    });
+    var sessionAtt = readObjectsBySession_('Attendance', s.SessionId);
 
     for (var i = 0; i < sessionAtt.length; i++) {
       var a = sessionAtt[i];
@@ -255,7 +277,7 @@ function submitCheckin_(req) {
       var aPhase = String(a.Phase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
       if (aPhase !== phase) continue;
       var sameEmail = email && String(a.Email || '').toLowerCase() === email;
-      var sameCode = userCode && String(a.UserCode || '').toLowerCase() === userCode.toLowerCase();
+      var sameCode = userCode && normalizeCode_(a.UserCode) === normalizeCode_(userCode);
       if (sameEmail || sameCode) {
         return {
           ok: false,
@@ -319,7 +341,7 @@ function submitCheckin_(req) {
 
     var mailSent = false;
     if (geo.status === 'VALID' || geo.status === 'BORDERLINE') {
-      try { mailSent = sendCheckinConfirmation_(s, record); } catch (e) {}
+      if (queueMail) queueMail(s, record);
     }
 
     return {
@@ -335,9 +357,14 @@ function submitCheckin_(req) {
       fullName: fullName,
       mailSent: mailSent
     };
-  } finally {
-    lock.releaseLock();
   }
+}
+
+function parseSessionStyle_(s) {
+  var raw = s && s.StyleJson;
+  if (!raw) return null;
+  var res = sanitizeStyleJson_(raw);
+  return res.ok ? res.style : null;
 }
 
 function listMySessions_(req) {
@@ -369,7 +396,8 @@ function listMySessions_(req) {
       twoPhase: toBool_(s.TwoPhase),
       currentPhase: String(s.CurrentPhase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN',
       createdAt: s.CreatedAt || '',
-      displayKey: displayKeyForSession_(s.SessionId)
+      displayKey: displayKeyForSession_(s.SessionId),
+      style: parseSessionStyle_(s)
     };
   }).reverse();
 
@@ -399,6 +427,7 @@ function createSession_(req) {
   var rotateSec = Math.max(10, Math.min(300, Number(req.rotateSec) || 30));
   var accessMode = req.accessMode === 'roster' ? 'roster' : 'open';
   var pin = String(req.pin || '').trim();
+  if (pin && !isValidPin_(pin)) throw new Error('INVALID_PIN');
   var pinHash = (qrMode === 'static' && pin) ? sha256Hex_(sid + '|' + pin) : '';
 
   var startStr = String(req.startTime || '').trim();
@@ -406,6 +435,8 @@ function createSession_(req) {
   if (!validateTimeRange_(startStr, endStr).ok) {
     throw new Error('INVALID_TIME_RANGE');
   }
+  var styleRes = sanitizeStyleJson_(req.styleJson);
+  if (!styleRes.ok) throw new Error(styleRes.error || 'INVALID_STYLE');
 
   var row = {
     SessionId: sid,
@@ -428,7 +459,8 @@ function createSession_(req) {
     CreatedAt: new Date().toISOString(),
     RequireGoogle: !!(accessMode === 'roster' && req.requireGoogle),
     TwoPhase: !!req.twoPhase,
-    CurrentPhase: 'IN'
+    CurrentPhase: 'IN',
+    StyleJson: styleRes.json
   };
   appendObject_('Sessions', row);
 
@@ -480,7 +512,10 @@ function updateSession_(req) {
   if (req.rotateSec !== undefined) patch.RotateSec = Math.max(10, Math.min(300, Number(req.rotateSec) || 30));
   if (req.accessMode !== undefined) patch.AccessMode = req.accessMode === 'roster' ? 'roster' : 'open';
   if (req.pin !== undefined && String(req.pin).trim()) {
+    if (!isValidPin_(String(req.pin).trim())) throw new Error('INVALID_PIN');
     patch.PinHash = sha256Hex_(s.SessionId + '|' + String(req.pin).trim());
+  } else if (req.clearPin === true) {
+    patch.PinHash = '';
   }
   if (req.startTime !== undefined) patch.StartTime = String(req.startTime || '').trim();
   if (req.endTime !== undefined) patch.EndTime = String(req.endTime || '').trim();
@@ -496,6 +531,11 @@ function updateSession_(req) {
   if (req.twoPhase !== undefined) patch.TwoPhase = !!req.twoPhase;
   if (req.currentPhase !== undefined) {
     patch.CurrentPhase = String(req.currentPhase).toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+  }
+  if (req.styleJson !== undefined) {
+    var styleRes = sanitizeStyleJson_(req.styleJson);
+    if (!styleRes.ok) throw new Error(styleRes.error || 'INVALID_STYLE');
+    patch.StyleJson = styleRes.json;
   }
 
   updateRowByIndex_('Sessions', s._row, patch);
@@ -528,7 +568,8 @@ function getRotatingToken_(req) {
     ok: true,
     token: tok,
     rotateSec: rotateSec,
-    expiresInSec: Math.max(1, Math.ceil(rotateSec - elapsed))
+    expiresInSec: Math.max(1, Math.ceil(rotateSec - elapsed)),
+    style: parseSessionStyle_(s)
   };
 }
 

@@ -7,7 +7,7 @@ var SCHEMA = {
     'SessionId', 'HostEmail', 'Title', 'LocationName', 'Lat', 'Lng',
     'HostAccuracy', 'Radius_m', 'QrMode', 'RotateSec', 'AccessMode',
     'PinHash', 'StartTime', 'EndTime', 'Active', 'EmailConfirm',
-    'EmailSummary', 'CreatedAt', 'RequireGoogle', 'TwoPhase', 'CurrentPhase'
+    'EmailSummary', 'CreatedAt', 'RequireGoogle', 'TwoPhase', 'CurrentPhase', 'StyleJson'
   ],
   Roster: ['SessionId', 'Email', 'UserCode', 'FullName', 'Unit'],
   Attendance: [
@@ -119,6 +119,45 @@ function readObjects_(sheetName) {
   return out;
 }
 
+/** Chỉ đọc các dòng thuộc một sessionId (tránh quét toàn bộ sheet ở đường nóng). */
+function readObjectsBySession_(sheetName, sessionId) {
+  var sid = String(sessionId || '');
+  var sh = getSheet_(sheetName);
+  var lastRow = sh.getLastRow();
+  var headers = SCHEMA[sheetName];
+  if (lastRow < 2) return [];
+  var sidCol = headers.indexOf('SessionId') + 1;
+  if (sidCol <= 0) return readObjects_(sheetName);
+
+  var sidVals = sh.getRange(2, sidCol, lastRow - 1, 1).getValues();
+  var rows = [];
+  for (var i = 0; i < sidVals.length; i++) {
+    if (String(sidVals[i][0]) === sid) rows.push(i + 2);
+  }
+  if (!rows.length) return [];
+
+  // Gom các dòng liên tiếp thành ít lượt getRange nhất
+  var out = [];
+  var rIdx = 0;
+  while (rIdx < rows.length) {
+    var startRow = rows[rIdx];
+    var count = 1;
+    while (rIdx + count < rows.length && rows[rIdx + count] === startRow + count) {
+      count++;
+    }
+    var values = sh.getRange(startRow, 1, count, headers.length).getValues();
+    for (var j = 0; j < values.length; j++) {
+      var obj = { _row: startRow + j };
+      for (var c = 0; c < headers.length; c++) {
+        obj[headers[c]] = values[j][c];
+      }
+      out.push(obj);
+    }
+    rIdx += count;
+  }
+  return out;
+}
+
 function appendObject_(sheetName, obj) {
   var sh = getSheet_(sheetName);
   var headers = SCHEMA[sheetName];
@@ -198,9 +237,24 @@ function sha256Hex_(str) {
 function generateSessionId_(len) {
   len = len || 6;
   var chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-  var out = '';
-  for (var i = 0; i < len; i++) {
-    out += chars.charAt(Math.floor(Math.random() * chars.length));
+  var existing = {};
+  try {
+    var sh = getSheet_('Sessions');
+    var lastRow = sh.getLastRow();
+    if (lastRow >= 2) {
+      var vals = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (var r = 0; r < vals.length; r++) {
+        if (vals[r][0]) existing[String(vals[r][0])] = true;
+      }
+    }
+  } catch (e) {}
+
+  for (var attempt = 0; attempt < 5; attempt++) {
+    var out = '';
+    for (var i = 0; i < len; i++) {
+      out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    if (!existing[out]) return out;
   }
   return out;
 }

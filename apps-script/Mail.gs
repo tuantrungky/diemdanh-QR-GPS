@@ -104,7 +104,7 @@ function processScheduledTasks() {
     if (!toBool_(s.EmailSummary)) continue;
     if (emailedMap[s.SessionId]) continue;
     if (!s.EndTime) continue;
-    var endMs = typeof s.EndTime === 'number' ? s.EndTime : Date.parse(s.EndTime);
+    var endMs = parseSessionTimeMs_(s.EndTime);
     if (!isFinite(endMs) || nowMs < endMs) continue;
 
     var res = sendHostSummary_(s);

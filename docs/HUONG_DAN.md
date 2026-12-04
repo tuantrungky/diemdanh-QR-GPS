@@ -104,6 +104,14 @@ git push -u origin main
 
 ---
 
+> **Nâng cấp bản mới (StyleJson theo phiên, đọc theo phiên, PIN 6 số, vé 90s, bỏ tín dụng GPS):**
+> 1. Dán lại cả 4 file `Core.gs`, `Sheet.gs`, `Mail.gs`, `Code.gs` vào Apps Script Editor.
+> 2. Chạy hàm **`setupDatabase`** 1 lần để tự nối cột `StyleJson` vào cuối sheet `Sessions` (không mất dữ liệu cũ).
+> 3. Chọn **Triển khai → Quản lý các lần triển khai → biểu tượng bút chì → Phiên bản mới** để giữ nguyên link `/exec`.
+> 4. **Phạm vi:** hệ thống **chỉ hỗ trợ múi giờ Việt Nam** (giờ phiên không có múi giờ hiểu là `+07:00`; `appsscript.json` đặt `Asia/Ho_Chi_Minh`) và **không có job xóa dữ liệu tự động** (`Config.RETENTION_DAYS` chỉ mang tính tham khảo; chủ sở hữu Sheet tự dọn khi cần).
+
+---
+
 ## Phần 4 — Tích hợp Google Form phụ (tuỳ chọn)
 
 Google Form không lấy được GPS, nên dùng để **giải trình** khi người tham dự bị lỗi GPS / ngoài vùng / mất mạng:
@@ -118,6 +126,6 @@ Google Form không lấy được GPS, nên dùng để **giải trình** khi ng
 
 - **Trình duyệt trong Zalo / Facebook / Messenger:** hay chặn quyền GPS. Trang `checkin.html` tự nhận diện và hiện cảnh báo kèm nút **Sao chép liên kết** để người dùng mở bằng Chrome hoặc Safari.
 - **iOS (iPhone/iPad):** nhắc người dùng bật **Vị trí chính xác (Precise Location)** trong `Cài đặt → Quyền riêng tư → Dịch vụ định vị → Safari`.
-- **Bán kính tối thiểu:** mặc định `30m`, tự nới theo độ chính xác GPS của chủ trì (tối đa `150m`). Trong nhà bê tông, sai số GPS có thể 30–60m; nếu thấy nhiều người bị gắn `BORDERLINE` hoặc `OUT_OF_RANGE`, chủ trì bấm nút **`+20m bán kính`** ngay trong danh sách phiên hoặc duyệt tay từng ca ở tab **Báo cáo & Duyệt**.
+- **Bán kính tối thiểu:** mặc định `30m`, tự nới theo độ chính xác GPS của **chủ trì** (tối đa `150m`). Sai số GPS do người điểm danh tự khai **không còn được bù** vào khoảng cách: `VALID` khi cách tâm ≤ (bán kính − 15m), `BORDERLINE` khi ≤ bán kính, còn lại `OUT_OF_RANGE`. Hãy lấy vị trí chủ trì ngay giữa phòng, đợi GPS ổn định rồi mới tạo phiên, đặt bán kính phù hợp (tối đa `150m`). Bản ghi điểm danh cũ **không** bị tính lại. Trong nhà bê tông, sai số GPS có thể 30–60m; nếu thấy nhiều người bị gắn `BORDERLINE` hoặc `OUT_OF_RANGE`, chủ trì bấm nút **`+20m bán kính`** ngay trong danh sách phiên hoặc duyệt tay từng ca ở tab **Báo cáo & Duyệt**.
 - **Quota Gmail cá nhân:** tối đa ~100 người nhận/ngày. Nên tắt email xác nhận từng người nếu lớp đông, chỉ bật **Tự gửi email tổng kết** cho chủ trì.
 - **Giới hạn trung thực:** Trình duyệt web không chặn tuyệt đối được ứng dụng giả lập GPS (mock location). Hệ thống đã gắn cờ cảnh báo (`ACC_TOO_PERFECT`, `SAME_COORD_MANY`, `SHARED_DEVICE`), nhưng với các buổi thi/kiểm tra quan trọng vẫn nên dùng **QR xoay** kết hợp điểm danh trực tiếp tại chỗ.

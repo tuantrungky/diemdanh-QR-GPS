@@ -11,9 +11,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/studio.css">
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" integrity="sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" integrity="sha384-hStSInNIZ8ljtOVrmrgf7zdHMapaLBWoSnPTtF0nzsybp4+LuhDz6sHuEVpWIX8o" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 </head>
 <body>
 <header>
@@ -72,6 +72,10 @@
 
       <!-- ĐIỂM DANH -->
       <div class="panel" style="margin:0" data-show="type=attendance">
+        <div id="sessionBanner" class="session-banner" hidden>
+          <span id="sessionBannerText"></span>
+          <a class="btn sm" href="host.html#list">Sửa trong trang Chủ trì</a>
+        </div>
         <div>
           <label for="attBaseUrl">URL trang điểm danh (checkin.html)</label>
           <input type="url" id="attBaseUrl" data-k="attBaseUrl" spellcheck="false" placeholder="https://.../checkin.html">
@@ -109,7 +113,7 @@
               <strong>QR cố định (in dán / gửi trước)</strong>
               <ul>
                 <li>In 1 lần, không cần máy chiếu.</li>
-                <li>Nên đọc to mã PIN 4 số tại chỗ để hạn chế quét hộ.</li>
+                <li>Nên đọc to mã PIN 6 số tại chỗ để hạn chế quét hộ.</li>
                 <li>Vẫn kiểm tra khoảng cách GPS tại server.</li>
               </ul>
             </div>
@@ -138,15 +142,15 @@
           </div>
           <div>
             <label for="attToken">Token xem trước (tự động khi chiếu)</label>
-            <input type="text" id="attToken" data-k="attToken" spellcheck="false">
+            <input type="text" id="attToken" data-k="attToken" spellcheck="false" readonly>
           </div>
         </div>
 
         <div data-show="attMode=static">
-          <label for="attPin">Mã PIN 4 số tại chỗ (không nhúng vào mã QR)</label>
+          <label for="attPin">Mã PIN 6 số tại chỗ (không nhúng vào mã QR)</label>
           <div class="inline-input">
-            <input type="text" id="attPin" data-k="attPin" maxlength="6" placeholder="Để trống nếu không dùng PIN">
-            <button type="button" class="btn sm" id="genPin">Tạo PIN 4 số</button>
+            <input type="text" id="attPin" data-k="attPin" maxlength="8" inputmode="numeric" pattern="[0-9]*" placeholder="Để trống nếu không dùng PIN">
+            <button type="button" class="btn sm" id="genPin">Tạo PIN 6 số</button>
           </div>
           <p class="hint">Chủ trì đọc to mã này trong buổi họp/dạy để người có mặt nhập xác nhận.</p>
         </div>
@@ -374,6 +378,15 @@
         <div><div class="lbl">Màu khung</div><input type="color" data-k="fcolor" aria-label="Màu khung"></div>
       </div>
     </div>
+
+    <div class="sticky-bar" id="styleActionBar">
+      <span class="hint" id="styleDirtyStatus" style="margin:0;font-weight:600">Đã lưu</span>
+      <div class="row" style="gap:8px">
+        <button type="button" class="btn sm p" id="btnSaveSessionStyle" hidden>Lưu kiểu cho phiên này</button>
+        <button type="button" class="btn sm" id="btnSetDefaultStyle">Đặt làm mặc định</button>
+        <button type="button" class="btn sm" id="btnCancelStyle" hidden>Hủy / Quay lại phiên</button>
+      </div>
+    </div>
   </div>
 
   <!-- XEM TRƯỚC & XUẤT -->
@@ -436,6 +449,25 @@
   </div>
 </div>
 
+<!-- MODAL ĐẶT TÊN BỘ MẪU THƯƠNG HIỆU -->
+<div class="modal-backdrop" id="presetModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="presetModalTitle" style="max-width:440px">
+    <div class="modal-head">
+      <h2 id="presetModalTitle">Lưu bộ mẫu thương hiệu</h2>
+      <button type="button" class="btn sm" id="btnCancelSavePreset">Đóng</button>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <div>
+        <label for="presetNameInput">Tên bộ mẫu (ví dụ: Đảng ủy Đỏ, Lớp K15)</label>
+        <input type="text" id="presetNameInput" maxlength="40" placeholder="Mẫu 1">
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" class="btn p" id="btnConfirmSavePreset">Lưu bộ mẫu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <nav class="mobile-nav" aria-label="Điều hướng di động">
   <a data-nav="home" href="index.html">Trang chủ</a>
   <a data-nav="host" href="host.html">Chủ trì</a>
@@ -444,8 +476,9 @@
   <a data-nav="guide" href="guide.html">Hướng dẫn</a>
 </nav>
 
-<div id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
+<script src="js/config.js"></script>
 <script src="js/qr-scanner.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/presets.js"></script>

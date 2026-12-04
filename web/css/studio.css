@@ -21,8 +21,8 @@
     --ink: #eef0f4;
     --mut: #9aa3b2;
     --line: #2a303b;
-    --acc: #ef4455;
-    --on: #1a0a0c;
+    --acc: #f87171;
+    --on: #1c0709;
     --soft: #2a171a;
     --field: #0f1217;
     --ok: #2dd4bf;
@@ -38,8 +38,8 @@
   --ink: #eef0f4;
   --mut: #9aa3b2;
   --line: #2a303b;
-  --acc: #ef4455;
-  --on: #ffffff;
+  --acc: #f87171;
+  --on: #1c0709;
   --soft: #2a171a;
   --field: #0f1217;
   --ok: #2dd4bf;
@@ -58,7 +58,7 @@
 :root[data-palette="jade-2027"] { --acc: #046c4e; --soft: #e4f6ef; --bg: #f1f6f4; }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --on: #ffffff; }
+  :root:not([data-theme="light"]) { --on: #1c0709; }
   :root:not([data-theme="light"])[data-palette="mocha-2025"] { --acc: #c08a6b; --soft: #2b2019; --bg: #120f0d; }
   :root:not([data-theme="light"])[data-palette="teal-2026"] { --acc: #2dd4bf; --on: #062825; --soft: #102a2c; --bg: #0c1415; }
   :root:not([data-theme="light"])[data-palette="dusk-2026"] { --acc: #b388eb; --on: #1e0f2e; --soft: #261934; --bg: #110e16; }
@@ -860,6 +860,38 @@ input[type=color] {
 .tbl-wrap { -webkit-overflow-scrolling: touch; }
 .tbl-wrap td:last-child { white-space: nowrap; }
 
+.session-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent);
+  font-size: 13px;
+}
+
+.sticky-bar,
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 8;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.exp-menu-wrap { position: relative; }
+.exp-toggle { display: none; }
+
 @media (max-width: 1060px) {
   header p { display: none; }
   header .wrap { gap: 10px; }
@@ -878,14 +910,31 @@ input[type=color] {
   .seg.main {
     flex-wrap: nowrap;
     overflow-x: auto;
+    scroll-snap-type: x proximity;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 90%, transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent 100%);
   }
   .seg.main::-webkit-scrollbar { display: none; }
   .seg.main button {
     flex: 0 0 auto;
+    scroll-snap-align: start;
     padding: 8px 12px;
     font-size: 13px;
+    min-height: 44px;
+  }
+  .btn { min-height: 44px; }
+  .btn.sm { min-height: 44px; padding: 8px 12px; }
+  .row, .session-actions { gap: 8px; }
+  .host-wrap, .hub-wrap, .g-wrap, .ck-wrap, main {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .sticky-bar, .sticky-actions {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 12px;
+    margin-left: -14px;
+    margin-right: -14px;
   }
   .mobile-nav a {
     white-space: nowrap;
@@ -906,6 +955,40 @@ input[type=color] {
   .card { padding: 14px; }
   .step-section { padding: 12px; }
   .host-wrap, .hub-wrap, .g-wrap { padding-left: 12px !important; padding-right: 12px !important; }
+  .exp-toggle { display: inline-flex; }
+  .exp-menu { display: none; flex-direction: column; align-items: stretch; margin-top: 8px; }
+  .exp-menu.open { display: flex; }
+
+  .tbl-wrap { border: 0; overflow: visible; }
+  .tbl-cards thead { display: none; }
+  .tbl-cards, .tbl-cards tbody { display: grid; gap: 10px; }
+  .tbl-cards tr {
+    display: grid;
+    gap: 6px;
+    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .tbl-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 0;
+    border-bottom: 1px dashed var(--line);
+    text-align: right;
+    white-space: normal !important;
+  }
+  .tbl-cards td:last-child { border-bottom: 0; justify-content: flex-end; flex-wrap: wrap; }
+  .tbl-cards td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--mut);
+    font-size: 12px;
+    text-align: left;
+    flex: none;
+  }
 }
 
 @media (max-width: 480px) {

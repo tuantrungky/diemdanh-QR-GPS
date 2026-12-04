@@ -59,6 +59,13 @@ const rotatingUrl = Engine.buildPayload({
 });
 assert.strictEqual(rotatingUrl, 'https://a.io/checkin.html?s=ABC123&t=TOK42');
 assert.ok(!rotatingUrl.includes('9999'), 'PIN must never be embedded in QR URL');
+// T02: attToken rỗng ⇒ không có t= (Studio không còn nhúng token giả)
+const rotatingNoTok = Engine.buildPayload({
+  type: 'attendance', attBaseUrl: 'https://a.io/checkin.html',
+  attSessionId: 'ABC123', attMode: 'rotating', attToken: ''
+});
+assert.strictEqual(rotatingNoTok, 'https://a.io/checkin.html?s=ABC123');
+assert.ok(!/[?&]t=/.test(rotatingNoTok));
 
 assert.strictEqual(Engine.buildPayload({ type: 'url', url: '  https://vne.vn  ' }), 'https://vne.vn');
 assert.strictEqual(

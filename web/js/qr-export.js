@@ -122,7 +122,7 @@
 
         y = qrY + drawH + Math.round(H * 0.045);
 
-        // Optional 4-digit PIN box
+        // Optional 6-digit PIN box
         if (opts.pin) {
           var boxW = Math.round(W * 0.44);
           var boxH = Math.round(H * 0.068);

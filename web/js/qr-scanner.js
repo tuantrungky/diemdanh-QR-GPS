@@ -2,6 +2,7 @@
   'use strict';
 
   var JSQR_CDN = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+  var JSQR_SRI = 'sha384-hStSInNIZ8ljtOVrmrgf7zdHMapaLBWoSnPTtF0nzsybp4+LuhDz6sHuEVpWIX8o';
   var stream = null;
   var rafId = 0;
   var activeCallback = null;
@@ -12,6 +13,8 @@
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = JSQR_CDN;
+      s.integrity = JSQR_SRI;
+      s.crossOrigin = 'anonymous';
       s.onload = resolve;
       s.onerror = function () { reject(new Error('LOAD_JSQR_FAIL')); };
       document.head.appendChild(s);

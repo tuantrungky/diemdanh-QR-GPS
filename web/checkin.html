@@ -10,9 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <link rel="stylesheet" href="css/studio.css">
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 .ck-wrap { max-width: 640px; margin: 0 auto; padding: 16px 14px 44px; display: grid; gap: 14px; }
@@ -21,6 +21,8 @@
 .res-box.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(15, 118, 110, 0.35); }
 .res-box.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(180, 83, 9, 0.35); }
 .res-box.fail { background: var(--soft); color: var(--acc); border-color: rgba(200, 32, 47, 0.35); }
+.res-box strong { font-size: 17px; }
+#resBody { font-size: 14.5px !important; line-height: 1.5; }
 .inapp-banner { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(180, 83, 9, 0.4); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
 </style>
 </head>
@@ -101,7 +103,7 @@
       <!-- Đếm ngược thời gian còn lại của QR xoay -->
       <div class="token-timer ok" id="tokenTimerBox" hidden>
         <div class="row" style="justify-content:space-between">
-          <strong id="tokenTimerText">Mã QR còn hiệu lực: 120s</strong>
+          <strong id="tokenTimerText">Mã QR còn hiệu lực: 90s</strong>
           <button type="button" class="btn sm" id="btnRescanToken">Quét lại QR mới</button>
         </div>
         <div class="timer-bar-wrap"><div class="timer-bar-fill" id="tokenTimerBar"></div></div>
@@ -142,8 +144,8 @@
       <div class="step-section">
         <div class="step-head"><span class="step-num">2</span><span>Xác nhận điều kiện tại chỗ</span></div>
         <div id="pinBox" hidden>
-          <label for="inpPin">Mã PIN 4 số (do chủ trì đọc to tại phòng) *</label>
-          <input type="text" id="inpPin" inputmode="numeric" maxlength="6" placeholder="Nhập 4 số PIN">
+          <label for="inpPin">Mã PIN (do chủ trì đọc to tại phòng) *</label>
+          <input type="text" id="inpPin" inputmode="numeric" maxlength="8" placeholder="Nhập mã PIN">
         </div>
         <label class="chk" style="font-size:13px">
           <input type="checkbox" id="chkConsent">
@@ -178,7 +180,7 @@
   <a data-nav="guide" href="guide.html">Hướng dẫn</a>
 </nav>
 
-<div id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="js/config.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/qr-scanner.js"></script>

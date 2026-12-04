@@ -41,7 +41,7 @@ Tài liệu này hướng dẫn từng nút bấm theo đúng trình tự từ l
    - Bán kính mặc định là `30m` (nếu GPS tại chỗ sai số cao hơn, hệ thống tự nới lên mức an toàn tối đa `150m`).
 3. **Bước 3 trên màn hình (Chọn kiểu QR & Đối tượng):**
    - **Nếu phòng có máy chiếu / TV:** chọn **QR xoay chiếu màn hình** (chu kỳ 30 giây).
-   - **Nếu in giấy dán tường / không có máy chiếu:** chọn **QR cố định** và bấm **Ngẫu nhiên** để tạo mã **PIN 4 số** (tới giờ họp bạn đọc to mã PIN này cho người có mặt nhập).
+   - **Nếu in giấy dán tường / không có máy chiếu:** chọn **QR cố định** và bấm **Ngẫu nhiên** để tạo mã **PIN 6 số** (tới giờ họp bạn đọc to mã PIN này cho người có mặt nhập).
    - **Đối tượng:** chọn **Phiên mở** (ai cũng nhập Tên + Mã để điểm danh) hoặc **Theo danh sách (Roster)** (dán danh sách `Email, MãNV/MSSV, Họ tên, Đơn vị` vào ô bên dưới).
    - Điền **Giờ kết thúc** nếu muốn hệ thống tự gửi email tổng kết sau khi buổi họp/học xong.
 4. **Bước 4 trên màn hình (Email):**
@@ -51,7 +51,7 @@ Tài liệu này hướng dẫn từng nút bấm theo đúng trình tự từ l
 ### Bước 3: Chiếu mã QR hoặc in Poster
 Sau khi tạo xong, hệ thống tự chuyển sang tab **Danh sách phiên**:
 - **Cách A (Chiếu màn hình QR xoay):** bấm nút **Chiếu QR xoay** → trang `display.html` mở ra → bấm nút **Toàn màn hình** để chiếu lên TV/máy chiếu. Mã QR tự đổi mỗi 30 giây.
-- **Cách B (In Poster / Lưu ảnh đẹp có logo):** bấm nút **Mở QR Studio** → hệ thống tự điền sẵn link phiên của bạn → chọn màu sắc, gắn logo ở tab **Logo** → bấm **Quét thử** ở cột phải để kiểm tra chắc chắn quét được → bấm **Tải PNG** hoặc **In / Xuất PDF Poster (A4 · A5 · Standee)**.
+- **Cách B (In Poster / Lưu ảnh đẹp có logo):** tại phiên cần thiết kế trong tab **Danh sách phiên**, bấm nút **Thiết kế QR / Poster** → hệ thống khóa sẵn thông tin phiên của bạn → chọn màu sắc, gắn logo ở tab **Logo** → bấm **Quét thử** ở cột phải để kiểm tra chắc chắn quét được → bấm **Lưu kiểu cho phiên này**, rồi bấm **Tải PNG** hoặc **In / Xuất PDF Poster (A4 · A5 · Standee)** (chỉ áp dụng với phiên QR cố định). *(Lưu ý: Trang **Công cụ QR chung** từ Trang chủ dùng để tạo QR liên kết, Wi-Fi, danh thiếp… độc lập với các buổi điểm danh.)*
 
 ### Bước 4: Theo dõi, duyệt ca sát biên & xuất báo cáo
 1. Trong tab **Danh sách phiên**, nếu thấy nhiều người bị báo ngoài vùng do GPS trong nhà yếu, bấm nút **`+20m bán kính`** ngay tại phiên đó.
@@ -69,7 +69,7 @@ Sau khi tạo xong, hệ thống tự chuyển sang tab **Danh sách phiên**:
    - Khi thấy thanh cảnh báo màu vàng *"Bạn đang mở bằng trình duyệt trong Zalo/Facebook"*, hãy bấm menu góc trên chọn **"Mở bằng Chrome / Safari"** (hoặc bấm **Sao chép liên kết** rồi dán vào Chrome/Safari) vì Zalo hay chặn quyền GPS.
 3. Trên trang điểm danh (`checkin.html`), làm theo 3 bước:
    - **Bước 1:** Đăng nhập Google (nếu muốn) hoặc nhập **Họ và tên** + **Mã NV / MSSV / SĐT**.
-   - **Bước 2:** Nhập **Mã PIN 4 số** (nếu chủ trì đọc) và tick **Đồng ý cung cấp toạ độ GPS**.
+   - **Bước 2:** Nhập **Mã PIN 6 số** (nếu chủ trì đọc) và tick **Đồng ý cung cấp toạ độ GPS**.
    - **Bước 3:** Bấm **Lấy vị trí GPS & Điểm danh ngay**, đứng yên 4 giây chờ máy đo GPS chính xác nhất.
 4. **Nếu bị báo "Ngoài phạm vi" hoặc "GPS chưa đủ chính xác":**
    - Kiểm tra xem điện thoại đã bật **Vị trí (Location)** chưa (trên iPhone vào *Cài đặt → Quyền riêng tư → Dịch vụ định vị → Safari* và bật **Vị trí chính xác / Precise Location**).

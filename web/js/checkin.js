@@ -14,7 +14,7 @@
     fillTicket: '',
     tokenTimerId: 0,
     tokenDeadlineMs: 0,
-    tokenTotalSec: 120,
+    tokenTotalSec: 90,
     session: null,
     idToken: '',
     googleUser: null,
@@ -99,7 +99,7 @@
       return;
     }
 
-    state.tokenTotalSec = Math.max(30, Number(s.tokenExpiresInSec) || 120);
+    state.tokenTotalSec = Math.max(30, Number(s.tokenExpiresInSec) || 90);
     state.tokenDeadlineMs = Date.now() + state.tokenTotalSec * 1000;
 
     var updateTick = function () {
@@ -110,7 +110,7 @@
       if (remain <= 0) {
         stopTokenCountdown();
         box.className = 'token-timer expired';
-        $('#tokenTimerText').textContent = 'Hết thời gian hoàn tất (2 phút)! Bấm "Quét lại QR mới" để gia hạn.';
+        $('#tokenTimerText').textContent = 'Hết thời gian hoàn tất (90 giây)! Bấm "Quét lại QR mới" để gia hạn.';
       } else if (remain <= 30) {
         box.className = 'token-timer warn';
         $('#tokenTimerText').textContent = 'Sắp hết giờ điền thông tin: còn ' + remain + 's (hãy bấm Điểm danh ngay)';
@@ -153,7 +153,20 @@
           toast('Đã sao chép liên kết. Hãy dán vào Chrome hoặc Safari.');
         });
       } else {
-        prompt('Sao chép liên kết này và mở trong Chrome/Safari:', location.href);
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = location.href;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          var copied = document.execCommand('copy');
+          ta.remove();
+          toast(copied ? 'Đã sao chép liên kết. Hãy dán vào Chrome hoặc Safari.' : 'Hãy chọn và sao chép liên kết trên thanh địa chỉ trình duyệt.');
+        } catch (e) {
+          toast('Hãy sao chép liên kết trên thanh địa chỉ để mở bằng Chrome hoặc Safari.');
+        }
       }
     };
   }
@@ -345,15 +358,18 @@
       case 'SESSION_INACTIVE': return 'Phiên điểm danh hiện đang đóng.';
       case 'NOT_STARTED': return 'Phiên điểm danh chưa tới giờ bắt đầu.';
       case 'ENDED': return 'Phiên điểm danh đã hết giờ.';
-      case 'TOKEN_EXPIRED': return 'Mã QR xoay (hoặc vé 2 phút) đã hết hạn. Hãy bấm "Quét lại QR mới" ở trên.';
-      case 'PIN_REQUIRED': return 'Phiên này yêu cầu nhập mã PIN 4 số do chủ trì cung cấp.';
+      case 'TOKEN_EXPIRED': return 'Mã QR xoay (hoặc vé 90 giây) đã hết hạn. Hãy bấm "Quét lại QR mới" ở trên.';
+      case 'PIN_REQUIRED': return 'Phiên này yêu cầu nhập mã PIN do chủ trì cung cấp.';
       case 'PIN_INVALID': return 'Mã PIN không đúng. Vui lòng kiểm tra lại.';
       case 'PIN_LOCKED': return 'Bạn đã nhập sai mã PIN quá 5 lần. Vui lòng chờ 10 phút hoặc liên hệ chủ trì.';
       case 'GOOGLE_LOGIN_REQUIRED': return 'Phiên này bắt buộc đăng nhập Google ở Bước 1 để chống điểm danh hộ.';
       case 'NOT_IN_ROSTER': return 'Email hoặc Mã của bạn không nằm trong danh sách lớp/cuộc họp này.';
       case 'IDENTITY_REQUIRED': return 'Vui lòng nhập Họ tên và (Mã NV/MSSV hoặc đăng nhập Google).';
       case 'ALREADY_CHECKED_IN': return 'Bạn đã điểm danh ' + (res.phase === 'OUT' ? 'lượt RA ' : 'lượt VÀO ') + 'của phiên này rồi (' + (res.existingStatus || '') + ' lúc ' + (res.existingTime || '') + ').';
-      default: return 'Lỗi: ' + code;
+      case 'INVALID_PIN': return 'PIN phải gồm 6–8 chữ số.';
+      case 'SERVER_BUSY': return 'Hệ thống đang bận, vui lòng bấm Gửi lại sau vài giây.';
+      case 'INTERNAL_ERROR': return 'Hệ thống gặp sự cố tạm thời. Vui lòng thử lại sau ít phút hoặc báo chủ trì.';
+      default: return 'Có lỗi không xác định (mã: ' + code + '). Vui lòng thử lại hoặc báo chủ trì.';
     }
   }
 
@@ -447,6 +463,17 @@
 
   loadSavedProfile();
   initInAppWarning();
+  ['#inpName', '#inpCode', '#inpUnit', '#inpPin', '#manualSid'].forEach(function (sel) {
+    var el = $(sel);
+    if (!el) return;
+    el.addEventListener('focus', function () {
+      if (window.innerWidth <= 768 && el.scrollIntoView) {
+        setTimeout(function () {
+          try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+        }, 250);
+      }
+    });
+  });
   C.loadRemoteConfig().then(function () {
     initGoogleSignIn();
     loadSession(state.sessionId);

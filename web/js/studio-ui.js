@@ -15,7 +15,7 @@
         return new URL('checkin.html', location.href).href;
       }
     } catch (e) { /* fallback */ }
-    return 'https://example.github.io/diemdanh/checkin.html';
+    return '';
   }
 
   function loadStoredBaseUrl() {
@@ -43,9 +43,9 @@
     attTitle: 'Buổi học / Cuộc họp',
     attLoc: '',
     attPin: '',
-    attToken: 'DEMO01',
+    attToken: '',
     // Legacy types
-    url: 'https://drive.google.com/drive/folders/1Aw5dIaQGF49cLSfuZnBQ8zhAVIHIt-h-',
+    url: '',
     ssid: '', wpass: '', wenc: 'WPA', whidden: false,
     vname: '', vorg: '', vtitle: '', vtel: '', vmail: '', vurl: '',
     mto: '', msub: '', mbody: '', stel: '', smsg: '', ptel: '',
@@ -79,7 +79,8 @@
     logoScale: 20,
     logoShape: 'circle',
     px: '1024',
-    // Poster modal state
+    // Session & modal state
+    fromSession: false,
     posterSize: 'a4',
     posterIncludePin: false
   };
@@ -88,6 +89,34 @@
   var raf = 0;
   var toastTimer = 0;
   var lastScanText = '';
+  var savedSnap = '';
+  var lastFocusedEl = null;
+
+  function currentStyleSnap() {
+    var snap = Presets.PresetStore.pickStyle(S);
+    return JSON.stringify(snap);
+  }
+
+  function isDirty() {
+    return !!savedSnap && currentStyleSnap() !== savedSnap;
+  }
+
+  function updateDirtyStatus() {
+    var el = $('#styleDirtyStatus');
+    if (!el) return;
+    if (isDirty()) {
+      el.textContent = 'Chưa lưu thay đổi';
+      el.style.color = 'var(--warn)';
+    } else {
+      el.textContent = S.fromSession ? 'Đã lưu cho phiên' : 'Đã lưu mặc định';
+      el.style.color = 'var(--ok)';
+    }
+  }
+
+  function markSavedSnap() {
+    savedSnap = currentStyleSnap();
+    updateDirtyStatus();
+  }
 
   function toast(m) {
     var t = $('#toast');
@@ -123,7 +152,6 @@
     err.hidden = !!cur;
     if (cur) {
       img.src = Engine.svgUrl(cur.svg);
-      Presets.PresetStore.saveActiveStyle(S);
       if (cur.text !== lastScanText) {
         lastScanText = cur.text;
         setScanStatus('', 'Bấm "Quét thử" để kiểm tra khả năng đọc mã.');
@@ -137,7 +165,15 @@
     $('#warns').innerHTML = cur ? cur.warns.map(function (w) {
       return '<li' + (cur.ok ? ' class="ok"' : '') + '>' + Engine.xml(w) + '</li>';
     }).join('') : '';
-    $('#dlPng').disabled = $('#dlSvg').disabled = $('#copy').disabled = $('#btnVerify').disabled = $('#btnPoster').disabled = !cur;
+    var rotLock = S.type === 'attendance' && S.attMode === 'rotating';
+    $('#dlPng').disabled = $('#dlSvg').disabled = $('#copy').disabled = $('#btnPoster').disabled = !cur || rotLock;
+    $('#btnVerify').disabled = !cur;
+    if (cur && rotLock) {
+      $('#warns').innerHTML += '<li>QR xoay chỉ dùng để chiếu màn hình. Hãy dùng "Chiếu QR xoay". Muốn in poster hãy chọn QR cố định.</li>';
+    }
+    if (!cur && S.type === 'attendance' && !String(S.attBaseUrl || '').trim()) {
+      err.textContent = 'Hãy nhập URL trang điểm danh.';
+    }
 
     var urlPrev = $('#attUrlPreview');
     if (urlPrev) {
@@ -196,6 +232,7 @@
 
   function ui() {
     sync();
+    updateDirtyStatus();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(render);
   }
@@ -313,6 +350,7 @@
     document.addEventListener('input', function (e) {
       var t = e.target, k = t.dataset && t.dataset.k;
       if (!k) return;
+      if (S.fromSession && (k === 'attSessionId' || k === 'attTitle' || k === 'attLoc' || k === 'attPin')) return;
       S[k] = t.type === 'checkbox' ? t.checked : (t.type === 'range' ? +t.value : t.value);
       if (k === 'attBaseUrl') saveStoredBaseUrl(S.attBaseUrl);
       ui();
@@ -323,6 +361,7 @@
       var b = e.target.closest('.seg > button');
       if (!b || b.disabled) return;
       var k = b.parentElement.dataset.k;
+      if (S.fromSession && (k === 'type' || k === 'attMode' || k === 'attRotateSec')) return;
       S[k] = b.dataset.v;
       if (k === 'logoGroup') renderLogoGrid();
       ui();
@@ -336,7 +375,9 @@
     };
 
     $('#genPin').onclick = function () {
-      S.attPin = String(Math.floor(1000 + Math.random() * 9000));
+      var pb = new Uint32Array(1);
+      window.crypto.getRandomValues(pb);
+      S.attPin = String(100000 + (pb[0] % 900000));
       ui();
     };
 
@@ -403,14 +444,101 @@
       });
     };
 
-    // Save / Export / Import brand presets
-    $('#btnSavePreset').onclick = function () {
-      var name = prompt('Đặt tên cho bộ mẫu (ví dụ: Đảng ủy Đỏ, Lớp K15):', 'Mẫu ' + (Presets.PresetStore.list().length + 1));
-      if (!name || !name.trim()) return;
-      Presets.PresetStore.save(name.trim(), S);
+    // Save / Export / Import brand presets (T08: modal nội trang thay prompt)
+    function closePresetModal() {
+      $('#presetModal').hidden = true;
+      if (lastFocusedEl && lastFocusedEl.focus) {
+        try { lastFocusedEl.focus(); } catch (e) {}
+      }
+      lastFocusedEl = null;
+    }
+
+    function commitSavePreset() {
+      var name = ($('#presetNameInput').value || '').trim();
+      if (!name) return toast('Vui lòng nhập tên bộ mẫu.');
+      Presets.PresetStore.save(name, S);
       renderSavedPresets();
-      toast('Đã lưu bộ mẫu "' + name.trim() + '".');
+      closePresetModal();
+      toast('Đã lưu bộ mẫu "' + name + '".');
+    }
+
+    $('#btnSavePreset').onclick = function () {
+      lastFocusedEl = document.activeElement;
+      $('#presetNameInput').value = 'Mẫu ' + (Presets.PresetStore.list().length + 1);
+      $('#presetModal').hidden = false;
+      setTimeout(function () {
+        $('#presetNameInput').focus();
+        $('#presetNameInput').select();
+      }, 20);
     };
+    $('#btnConfirmSavePreset').onclick = commitSavePreset;
+    $('#btnCancelSavePreset').onclick = closePresetModal;
+    $('#presetModal').onclick = function (e) {
+      if (e.target === $('#presetModal')) closePresetModal();
+    };
+    $('#presetNameInput').onkeydown = function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commitSavePreset(); }
+    };
+
+    // Sticky style action bar (T07)
+    $('#btnSetDefaultStyle').onclick = function () {
+      Presets.PresetStore.saveActiveStyle(S);
+      markSavedSnap();
+      toast('Đã đặt kiểu hiện tại làm mặc định trên trình duyệt này.');
+    };
+
+    $('#btnSaveSessionStyle').onclick = function () {
+      if (!S.fromSession || !S.attSessionId) return;
+      var C = root.DiemDanhConfig;
+      var tok = '';
+      try { tok = localStorage.getItem('diemdanh_host_auth_v1') || ''; } catch (e) {}
+      if (!C || !C.getConfig().apiUrl) {
+        return toast('Chưa cấu hình URL Apps Script để lưu lên phiên.');
+      }
+      if (!tok) {
+        return toast('Hãy đăng nhập trang Chủ trì trước khi lưu kiểu lên phiên.');
+      }
+      var styleObj = Presets.PresetStore.pickStyle(S);
+      var hadCustom = !!styleObj.logoCustom;
+      delete styleObj.logoCustom;
+      var btn = $('#btnSaveSessionStyle');
+      btn.disabled = true;
+      C.callApi({
+        action: 'updateSession',
+        hostToken: tok,
+        sessionId: S.attSessionId,
+        styleJson: styleObj
+      }).then(function (res) {
+        btn.disabled = false;
+        if (!res.ok) return toast('Lỗi lưu kiểu phiên: ' + (res.error || 'UNKNOWN'));
+        try {
+          sessionStorage.setItem('qr_studio_session_style_' + S.attSessionId, JSON.stringify(styleObj));
+        } catch (e) {}
+        markSavedSnap();
+        toast(hadCustom
+          ? 'Đã lưu kiểu lên phiên (ảnh tải lên chỉ giữ cục bộ trên máy này).'
+          : 'Đã lưu kiểu QR cho phiên ' + S.attSessionId + '.');
+      }).catch(function (err) {
+        btn.disabled = false;
+        toast('Lỗi kết nối khi lưu kiểu: ' + err.message);
+      });
+    };
+
+    $('#btnCancelStyle').onclick = function () {
+      try {
+        var old = JSON.parse(savedSnap || '{}');
+        Object.assign(S, old);
+      } catch (e) {}
+      markSavedSnap();
+      location.href = 'host.html#list';
+    };
+
+    window.addEventListener('beforeunload', function (e) {
+      if (isDirty()) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     $('#btnExportPresets').onclick = function () {
       var json = Presets.PresetStore.exportJson();
@@ -436,15 +564,29 @@
     };
 
     // Poster modal
+    function closePosterModal() {
+      $('#posterModal').hidden = true;
+      if (lastFocusedEl && lastFocusedEl.focus) {
+        try { lastFocusedEl.focus(); } catch (e) {}
+      }
+      lastFocusedEl = null;
+    }
     $('#btnPoster').onclick = function () {
       if (!cur) return;
+      lastFocusedEl = document.activeElement;
       $('#posterModal').hidden = false;
       refreshPosterPreview();
+      setTimeout(function () { $('#closePoster').focus(); }, 20);
     };
-    $('#closePoster').onclick = function () { $('#posterModal').hidden = true; };
+    $('#closePoster').onclick = closePosterModal;
     $('#posterModal').onclick = function (e) {
-      if (e.target === $('#posterModal')) $('#posterModal').hidden = true;
+      if (e.target === $('#posterModal')) closePosterModal();
     };
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (!$('#presetModal').hidden) closePresetModal();
+      else if (!$('#posterModal').hidden) closePosterModal();
+    });
     $('#btnPosterPdf').onclick = function () {
       Export.exportPosterPdf(posterOptions()).then(function () {
         toast('Đã xuất PDF Poster.');
@@ -464,24 +606,64 @@
   function applyQueryParams() {
     try {
       var p = new URLSearchParams(location.search);
-      if (!p.get('s')) return;
+      var sid = p.get('s');
+      if (!sid) return;
+      S.fromSession = true;
       S.type = 'attendance';
-      S.attSessionId = p.get('s');
+      S.attSessionId = sid;
       if (p.get('title')) S.attTitle = p.get('title');
       if (p.get('loc')) S.attLoc = p.get('loc');
       if (p.get('mode') === 'static' || p.get('mode') === 'rotating') S.attMode = p.get('mode');
       if (p.get('sec')) S.attRotateSec = p.get('sec');
       if (p.get('base')) S.attBaseUrl = p.get('base');
+
+      // T06: khóa các trường dữ liệu phiên khi mở từ một phiên
+      ['#attSessionId', '#attTitle', '#attLoc', '#attPin'].forEach(function (sel) {
+        var el = $(sel);
+        if (el) el.readOnly = true;
+      });
+      ['#genSessionId', '#genPin'].forEach(function (sel) {
+        var el = $(sel);
+        if (el) el.disabled = true;
+      });
+      $$('.seg[data-k="type"] button, .seg[data-k="attMode"] button, .seg[data-k="attRotateSec"] button').forEach(function (b) {
+        b.disabled = true;
+      });
+
+      var banner = $('#sessionBanner');
+      if (banner) {
+        banner.hidden = false;
+        $('#sessionBannerText').innerHTML = 'Đang thiết kế cho phiên <strong>' + Engine.xml(S.attTitle || sid) +
+          '</strong> (' + Engine.xml(sid) + '). Dữ liệu phiên chỉ sửa được trong trang Chủ trì.';
+      }
+      $('#btnSaveSessionStyle').hidden = false;
+      $('#btnCancelStyle').hidden = false;
     } catch (e) { /* ignore */ }
+  }
+
+  function loadInitialStyles() {
+    var def = Presets.PresetStore.loadActiveStyle();
+    if (def && typeof def === 'object') Object.assign(S, Presets.PresetStore.pickStyle(def));
+    if (S.fromSession && S.attSessionId) {
+      try {
+        var raw = sessionStorage.getItem('qr_studio_session_style_' + S.attSessionId);
+        if (raw) {
+          var st = JSON.parse(raw);
+          if (st && typeof st === 'object') Object.assign(S, Presets.PresetStore.pickStyle(st));
+        }
+      } catch (e) {}
+    }
   }
 
   function init() {
     if (window.DiemDanhNav) window.DiemDanhNav.init('studio', 'index.html');
     applyQueryParams();
+    loadInitialStyles();
     initThemes();
     renderLogoGrid();
     renderSavedPresets();
     bindEvents();
+    markSavedSnap();
     ui();
   }
 
