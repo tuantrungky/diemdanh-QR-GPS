@@ -237,6 +237,11 @@
     raf = requestAnimationFrame(render);
   }
 
+  function ensureCurrentQr() {
+    if (!cur) render();
+    return cur;
+  }
+
   function renderLogoGrid() {
     var g = $('#grid');
     if (!g) return;
@@ -361,6 +366,7 @@
       var b = e.target.closest('.seg > button');
       if (!b || b.disabled) return;
       var k = b.parentElement.dataset.k;
+      if (!k) return;
       if (S.fromSession && (k === 'type' || k === 'attMode' || k === 'attRotateSec')) return;
       S[k] = b.dataset.v;
       if (k === 'logoGroup') renderLogoGrid();
@@ -417,7 +423,9 @@
     $('#btnVerify').onclick = runScanVerify;
 
     $('#dlPng').onclick = function () {
-      Export.svgToPngBlob(cur.svg, cur.w, cur.h, +S.px).then(function (blob) {
+      var c = ensureCurrentQr();
+      if (!c) return toast('Chưa có dữ liệu QR để tải. Hãy kiểm tra nội dung ở tab Nội dung.');
+      Export.svgToPngBlob(c.svg, c.w, c.h, +S.px).then(function (blob) {
         Export.downloadBlob(blob, 'qr-' + S.type + '-' + S.px + 'px.png');
         toast('Đã tải PNG ' + S.px + 'px.');
       }).catch(function () {
@@ -426,16 +434,20 @@
     };
 
     $('#dlSvg').onclick = function () {
-      Export.downloadBlob(new Blob([cur.svg], { type: 'image/svg+xml' }), 'qr-' + S.type + '.svg');
+      var c = ensureCurrentQr();
+      if (!c) return toast('Chưa có dữ liệu QR để tải. Hãy kiểm tra nội dung ở tab Nội dung.');
+      Export.downloadBlob(new Blob([c.svg], { type: 'image/svg+xml' }), 'qr-' + S.type + '.svg');
       toast('Đã tải SVG vector.');
     };
 
     $('#copy').onclick = function () {
+      var c = ensureCurrentQr();
+      if (!c) return toast('Chưa có dữ liệu QR để sao chép. Hãy kiểm tra nội dung ở tab Nội dung.');
       if (!navigator.clipboard || !window.ClipboardItem) {
         toast('Trình duyệt chưa hỗ trợ sao chép ảnh. Hãy dùng nút Tải PNG.');
         return;
       }
-      Export.svgToPngBlob(cur.svg, cur.w, cur.h, 1024).then(function (blob) {
+      Export.svgToPngBlob(c.svg, c.w, c.h, 1024).then(function (blob) {
         return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
       }).then(function () {
         toast('Đã sao chép ảnh mã QR.');
@@ -572,7 +584,8 @@
       lastFocusedEl = null;
     }
     $('#btnPoster').onclick = function () {
-      if (!cur) return;
+      var c = ensureCurrentQr();
+      if (!c) return toast('Chưa có dữ liệu QR để xuất poster. Hãy kiểm tra nội dung ở tab Nội dung.');
       lastFocusedEl = document.activeElement;
       $('#posterModal').hidden = false;
       refreshPosterPreview();
@@ -645,13 +658,38 @@
     var def = Presets.PresetStore.loadActiveStyle();
     if (def && typeof def === 'object') Object.assign(S, Presets.PresetStore.pickStyle(def));
     if (S.fromSession && S.attSessionId) {
+      var hasCached = false;
       try {
         var raw = sessionStorage.getItem('qr_studio_session_style_' + S.attSessionId);
         if (raw) {
           var st = JSON.parse(raw);
-          if (st && typeof st === 'object') Object.assign(S, Presets.PresetStore.pickStyle(st));
+          if (st && typeof st === 'object') {
+            Object.assign(S, Presets.PresetStore.pickStyle(st));
+            hasCached = true;
+          }
         }
       } catch (e) {}
+      if (!hasCached) {
+        var C = root.DiemDanhConfig;
+        var tok = '';
+        try { tok = localStorage.getItem('diemdanh_host_auth_v1') || ''; } catch (e) {}
+        if (C && C.getConfig().apiUrl && tok) {
+          C.callApi({ action: 'listMySessions', hostToken: tok }, null, { silent: true }).then(function (res) {
+            if (!res || !res.ok || !Array.isArray(res.sessions)) return;
+            var sess = res.sessions.find(function (x) { return x.sessionId === S.attSessionId; });
+            if (sess && sess.style && typeof sess.style === 'object' && !isDirty()) {
+              var cleanStyle = Presets.PresetStore.pickStyle(sess.style);
+              Object.assign(S, cleanStyle);
+              try {
+                sessionStorage.setItem('qr_studio_session_style_' + S.attSessionId, JSON.stringify(cleanStyle));
+              } catch (err) {}
+              renderLogoGrid();
+              markSavedSnap();
+              ui();
+            }
+          }).catch(function () {});
+        }
+      }
     }
   }
 

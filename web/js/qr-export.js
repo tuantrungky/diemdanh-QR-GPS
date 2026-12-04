@@ -8,17 +8,38 @@
   };
 
   function svgToPngBlob(svgString, w, h, px) {
+    if (!svgString) return Promise.reject(new Error('EMPTY_SVG'));
+    px = Math.max(128, Math.min(4096, Number(px) || 1024));
     return new Promise(function (resolve, reject) {
       var im = new Image();
+      im.crossOrigin = 'anonymous';
       im.onload = function () {
         var cv = document.createElement('canvas');
         cv.width = px;
         cv.height = Math.round(px * (h || 1) / (w || 1));
         cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-        cv.toBlob(function (b) {
-          if (b) resolve(b);
-          else reject(new Error('toBlob'));
-        }, 'image/png');
+        var fallbackFromDataUrl = function () {
+          try {
+            var dataUrl = cv.toDataURL('image/png');
+            var b64 = dataUrl.split(',')[1] || '';
+            var bin = atob(b64);
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            var fb = new Blob([bytes], { type: 'image/png' });
+            if (fb.size > 0) resolve(fb);
+            else reject(new Error('EMPTY_PNG'));
+          } catch (e) {
+            reject(e);
+          }
+        };
+        if (cv.toBlob) {
+          cv.toBlob(function (b) {
+            if (b && b.size > 0) resolve(b);
+            else fallbackFromDataUrl();
+          }, 'image/png');
+        } else {
+          fallbackFromDataUrl();
+        }
       };
       im.onerror = reject;
       im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);

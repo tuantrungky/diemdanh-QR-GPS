@@ -136,13 +136,15 @@
   var _scriptPromises = {};
   var CDN_LIBS = {
     xlsx: { url: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', integrity: 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw' },
-    jspdf: { url: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', integrity: 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk' }
+    jspdf: { url: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', integrity: 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk' },
+    qrcode: { url: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js', integrity: 'sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz' }
   };
   function loadScriptOnce(libKey) {
     var info = CDN_LIBS[libKey];
     if (!info) return Promise.reject(new Error('UNKNOWN_LIB'));
     if (libKey === 'xlsx' && typeof XLSX !== 'undefined') return Promise.resolve();
     if (libKey === 'jspdf' && window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+    if (libKey === 'qrcode' && typeof qrcode !== 'undefined') return Promise.resolve();
     if (_scriptPromises[libKey]) return _scriptPromises[libKey];
     _scriptPromises[libKey] = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
@@ -367,6 +369,56 @@
     }).toString();
   }
 
+  function downloadStaticSessionQrPng(s) {
+    var Q = window.QRStudio;
+    if (!Q || !Q.Engine || !Q.Export || !Q.Presets) {
+      return toast('Thiếu mô-đun tạo ảnh QR trên trang.');
+    }
+    loadScriptOnce('qrcode').then(function () {
+      var fallbackStyle = Q.Presets.PresetStore ? Q.Presets.PresetStore.loadActiveStyle() : null;
+      var style = (s.style && typeof s.style === 'object') ? s.style : (fallbackStyle || {});
+      var qrState = Object.assign({
+        ec: 'M',
+        dot: 'rounded',
+        eyeFrame: 'rounded',
+        eyeBall: 'rounded',
+        fgMode: 'solid',
+        c1: '#111111',
+        c2: '#c8202f',
+        angle: 45,
+        eyeColorMode: 'same',
+        eyeColor: '#111111',
+        bgMode: 'solid',
+        bg: '#ffffff',
+        bg2: '#f1f5f9',
+        bgClear: false,
+        quiet: 4,
+        radius: 0,
+        frame: 'none',
+        logoId: 'none',
+        logoCustom: null,
+        logoScale: 20,
+        logoShape: 'circle'
+      }, style, {
+        type: 'attendance',
+        attBaseUrl: new URL('checkin.html', location.href).href,
+        attSessionId: s.sessionId,
+        attMode: 'static',
+        attToken: ''
+      });
+      var res = Q.Engine.buildQR(qrState, window.qrcode, Q.Presets.PRESET_MAP);
+      if (!res || !res.svg) {
+        return toast(res && res.err ? res.err : 'Không tạo được mã QR.');
+      }
+      return Q.Export.svgToPngBlob(res.svg, res.w, res.h, 1024).then(function (blob) {
+        Q.Export.downloadBlob(blob, 'qr-' + s.sessionId + '.png');
+        toast('Đã tải ảnh QR cố định (' + s.sessionId + ').');
+      });
+    }).catch(function () {
+      toast('Không tải được thư viện tạo QR (cần kết nối Internet) hoặc không xuất được PNG.');
+    });
+  }
+
   function renderSessionList() {
     var box = $('#sessionList');
     if (!state.sessions.length) {
@@ -406,7 +458,9 @@
           '</div>' +
         '</div>' +
         '<div class="session-actions">' +
-          (s.qrMode === 'rotating' ? '<a class="btn sm p" href="' + esc(displayUrl) + '" target="_blank">Chiếu QR xoay</a>' : '') +
+          (s.qrMode === 'rotating'
+            ? '<a class="btn sm p" href="' + esc(displayUrl) + '" target="_blank">Chiếu QR xoay</a>'
+            : '<button type="button" class="btn sm p" data-act="dlqr" data-id="' + esc(s.sessionId) + '">Tải QR PNG</button>') +
           '<button type="button" class="btn sm" data-act="studio" data-id="' + esc(s.sessionId) + '">Thiết kế QR / Poster</button>' +
           '<button type="button" class="btn sm ok" data-act="report" data-id="' + esc(s.sessionId) + '">Báo cáo &amp; Duyệt</button>' +
           (s.twoPhase ? '<button type="button" class="btn sm warn" data-act="phase" data-id="' + esc(s.sessionId) + '">' + (s.currentPhase === 'OUT' ? 'Chuyển về lượt VÀO' : 'Chuyển sang lượt RA') + '</button>' : '') +
@@ -425,6 +479,8 @@
       if (!sess) return;
       if (b.dataset.act === 'report') {
         loadReport(sid);
+      } else if (b.dataset.act === 'dlqr') {
+        downloadStaticSessionQrPng(sess);
       } else if (b.dataset.act === 'studio') {
         try {
           if (sess.style) sessionStorage.setItem('qr_studio_session_style_' + sid, JSON.stringify(sess.style));
