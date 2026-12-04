@@ -4,12 +4,17 @@
   var C = window.DiemDanhConfig;
   var $ = function (s) { return document.querySelector(s); };
   var params = new URLSearchParams(location.search);
+  var PROFILE_KEY = 'diemdanh_profile_v1';
 
   if (window.DiemDanhNav) window.DiemDanhNav.init('checkin', 'index.html');
 
   var state = {
     sessionId: params.get('s') || '',
     token: params.get('t') || '',
+    fillTicket: '',
+    tokenTimerId: 0,
+    tokenDeadlineMs: 0,
+    tokenTotalSec: 120,
     session: null,
     idToken: '',
     googleUser: null,
@@ -23,6 +28,99 @@
     t.textContent = m;
     t.classList.add('show');
     setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+
+  function loadSavedProfile() {
+    try {
+      var p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') || {};
+      if (p.fullName && !$('#inpName').value) $('#inpName').value = p.fullName;
+      if (p.userCode && !$('#inpCode').value) $('#inpCode').value = p.userCode;
+      if (p.unit && !$('#inpUnit').value) $('#inpUnit').value = p.unit;
+    } catch (e) { /* ignore */ }
+  }
+
+  function saveProfile() {
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({
+        fullName: $('#inpName').value.trim(),
+        userCode: $('#inpCode').value.trim(),
+        unit: $('#inpUnit').value.trim()
+      }));
+    } catch (e) { /* ignore */ }
+  }
+
+  function formatDateTimeVi(val, fallbackText) {
+    if (!val) return fallbackText;
+    var ms = typeof val === 'number' ? val : Date.parse(val);
+    if (!isFinite(ms)) return String(val);
+    var d = new Date(ms);
+    var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' · ' +
+      pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+
+  function renderSessionTimes(s) {
+    $('#sStartVal').textContent = formatDateTimeVi(s.startTime, 'Mở ngay');
+    $('#sEndVal').textContent = formatDateTimeVi(s.endTime, 'Không giới hạn');
+
+    var nowMs = s.serverTime || Date.now();
+    var stMs = s.startTime ? Date.parse(s.startTime) : NaN;
+    var enMs = s.endTime ? Date.parse(s.endTime) : NaN;
+    var label = '';
+    if (!s.active) label = '(Đã đóng)';
+    else if (isFinite(stMs) && nowMs < stMs) label = '(Chưa tới giờ)';
+    else if (isFinite(enMs) && nowMs > enMs) label = '(Đã kết thúc)';
+    else label = '(Đang diễn ra)';
+    $('#sTimeStatus').textContent = label;
+  }
+
+  function stopTokenCountdown() {
+    if (state.tokenTimerId) {
+      clearInterval(state.tokenTimerId);
+      state.tokenTimerId = 0;
+    }
+  }
+
+  function startTokenCountdown(s) {
+    stopTokenCountdown();
+    var box = $('#tokenTimerBox');
+    if (s.qrMode !== 'rotating') {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+
+    if (s.tokenStatus !== 'VALID' || !s.fillTicket) {
+      box.className = 'token-timer expired';
+      $('#tokenTimerBar').style.width = '0%';
+      $('#tokenTimerText').textContent = s.tokenStatus === 'MISSING'
+        ? 'Phiên dùng QR xoay: bấm "Quét lại QR mới" hướng vào màn hình chiếu.'
+        : 'Mã QR xoay vừa hết hạn! Bấm "Quét lại QR mới" để lấy mã đang chiếu.';
+      return;
+    }
+
+    state.tokenTotalSec = Math.max(30, Number(s.tokenExpiresInSec) || 120);
+    state.tokenDeadlineMs = Date.now() + state.tokenTotalSec * 1000;
+
+    var updateTick = function () {
+      var remain = Math.max(0, Math.ceil((state.tokenDeadlineMs - Date.now()) / 1000));
+      var pct = Math.max(0, Math.min(100, (remain / state.tokenTotalSec) * 100));
+      $('#tokenTimerBar').style.width = pct.toFixed(1) + '%';
+
+      if (remain <= 0) {
+        stopTokenCountdown();
+        box.className = 'token-timer expired';
+        $('#tokenTimerText').textContent = 'Hết thời gian hoàn tất (2 phút)! Bấm "Quét lại QR mới" để gia hạn.';
+      } else if (remain <= 30) {
+        box.className = 'token-timer warn';
+        $('#tokenTimerText').textContent = 'Sắp hết giờ điền thông tin: còn ' + remain + 's (hãy bấm Điểm danh ngay)';
+      } else {
+        box.className = 'token-timer ok';
+        $('#tokenTimerText').textContent = 'Đã giữ chỗ QR xoay — còn ' + remain + 's để hoàn tất & bấm Điểm danh';
+      }
+    };
+    updateTick();
+    state.tokenTimerId = setInterval(updateTick, 1000);
   }
 
   function showResult(kind, title, body, opts) {
@@ -117,7 +215,8 @@
     setTimeout(function () { state.map.invalidateSize(); }, 150);
   }
 
-  function loadSession(sid) {
+  function loadSession(sid, tok) {
+    if (tok !== undefined) state.token = tok;
     var cfg = C.getConfig();
     if (!cfg.apiUrl) {
       $('#setupCard').hidden = false;
@@ -130,7 +229,7 @@
       return;
     }
 
-    C.callApi({ action: 'getSessionPublic', sessionId: sid }).then(function (res) {
+    C.callApi({ action: 'getSessionPublic', sessionId: sid, token: state.token }).then(function (res) {
       if (!res.ok) {
         $('#setupCard').hidden = false;
         showResult('fail', 'Không tải được phiên điểm danh', 'Mã lỗi: ' + (res.error || 'UNKNOWN'), { retry: true });
@@ -139,6 +238,8 @@
       var s = res.session;
       state.session = s;
       state.sessionId = s.sessionId;
+      state.fillTicket = s.fillTicket || '';
+
       $('#setupCard').hidden = true;
       $('#sessionCard').hidden = false;
       $('#formCard').hidden = false;
@@ -148,6 +249,9 @@
         'Phạm vi cho phép: ' + s.effectiveRadius + 'm · ' +
         (s.accessMode === 'roster' ? 'Theo danh sách' : 'Phiên mở') +
         (s.qrMode === 'rotating' ? ' · QR xoay' : ' · QR cố định');
+
+      renderSessionTimes(s);
+      startTokenCountdown(s);
 
       $('#pinBox').hidden = !s.requirePin;
       var phaseBadge = $('#phaseBadge');
@@ -172,6 +276,24 @@
     }).catch(function (e) {
       $('#setupCard').hidden = false;
       showResult('fail', 'Lỗi kết nối máy chủ', e.message, { retry: true });
+    });
+  }
+
+  function openInAppScanner() {
+    if (!window.DiemDanhScanner) return toast('Chưa tải được bộ quét QR.');
+    window.DiemDanhScanner.open(function (rawText) {
+      window.DiemDanhScanner.handleAttendanceQr(rawText, function (parsed) {
+        state.sessionId = parsed.sessionId;
+        state.token = parsed.token || '';
+        try {
+          var q = new URLSearchParams({ s: state.sessionId });
+          if (state.token) q.set('t', state.token);
+          history.replaceState(null, '', 'checkin.html?' + q.toString());
+        } catch (e) {}
+        $('#resBox').hidden = true;
+        toast('Đã quét mã QR mới!');
+        loadSession(state.sessionId, state.token);
+      });
     });
   }
 
@@ -218,7 +340,7 @@
       case 'SESSION_INACTIVE': return 'Phiên điểm danh hiện đang đóng.';
       case 'NOT_STARTED': return 'Phiên điểm danh chưa tới giờ bắt đầu.';
       case 'ENDED': return 'Phiên điểm danh đã hết giờ.';
-      case 'TOKEN_EXPIRED': return 'Mã QR xoay đã hết hạn. Vui lòng quét lại mã mới nhất trên màn hình chiếu.';
+      case 'TOKEN_EXPIRED': return 'Mã QR xoay (hoặc vé 2 phút) đã hết hạn. Hãy bấm "Quét lại QR mới" ở trên.';
       case 'PIN_REQUIRED': return 'Phiên này yêu cầu nhập mã PIN 4 số do chủ trì cung cấp.';
       case 'PIN_INVALID': return 'Mã PIN không đúng. Vui lòng kiểm tra lại.';
       case 'PIN_LOCKED': return 'Bạn đã nhập sai mã PIN quá 5 lần. Vui lòng chờ 10 phút hoặc liên hệ chủ trì.';
@@ -241,6 +363,11 @@
     if (state.session.requirePin && !$('#inpPin').value.trim()) {
       return toast('Vui lòng nhập mã PIN tại chỗ.');
     }
+    if (state.session.qrMode === 'rotating' && !state.fillTicket && !state.token) {
+      return toast('Hãy bấm "Quét lại QR mới" trên màn hình chiếu trước.');
+    }
+
+    saveProfile();
 
     var btn = $('#btnCheckin');
     btn.disabled = true;
@@ -256,6 +383,7 @@
         action: 'submitCheckin',
         sessionId: state.session.sessionId,
         token: state.token,
+        fillTicket: state.fillTicket,
         pin: $('#inpPin').value.trim(),
         idToken: state.idToken,
         fullName: $('#inpName').value.trim(),
@@ -278,6 +406,7 @@
         return;
       }
 
+      stopTokenCountdown();
       var detail = (res.twoPhase ? ('[Lượt ' + (res.phase === 'OUT' ? 'RA' : 'VÀO') + '] ') : '') +
         'Người điểm danh: ' + res.fullName + ' · Thời gian: ' + res.timestamp +
         ' · Khoảng cách: ' + res.distance + 'm (bán kính ' + res.effectiveRadius + 'm, sai số GPS ±' + res.accuracy + 'm).';
@@ -299,15 +428,19 @@
 
   $('#btnCheckin').onclick = doCheckin;
   $('#btnRetry').onclick = doCheckin;
+  $('#btnScanQrTop').onclick = openInAppScanner;
+  $('#btnScanQrSetup').onclick = openInAppScanner;
+  $('#btnRescanToken').onclick = openInAppScanner;
   $('#btnSaveApi').onclick = function () {
     C.saveConfig({ apiUrl: $('#manualApi').value });
     $('#apiMissingBox').hidden = true;
     loadSession($('#manualSid').value.trim() || state.sessionId);
   };
   $('#btnLoadSid').onclick = function () {
-    loadSession($('#manualSid').value.trim());
+    loadSession($('#manualSid').value.trim(), '');
   };
 
+  loadSavedProfile();
   initInAppWarning();
   C.loadRemoteConfig().then(function () {
     initGoogleSignIn();

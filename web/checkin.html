@@ -42,6 +42,7 @@
       <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
       <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
     </nav>
+    <button type="button" class="btn sm p" id="btnScanQrTop">Quét QR</button>
   </div>
 </header>
 
@@ -72,10 +73,11 @@
         </details>
       </div>
       <div>
-        <label for="manualSid">Nhập mã phiên (nếu bạn mở trực tiếp không qua quét QR)</label>
+        <label for="manualSid">Quét mã QR hoặc nhập mã phiên</label>
         <div class="inline-input">
           <input type="text" id="manualSid" placeholder="VD: Ab3X9k">
           <button type="button" class="btn sm p" id="btnLoadSid">Mở phiên</button>
+          <button type="button" class="btn sm" id="btnScanQrSetup">Quét QR</button>
         </div>
       </div>
     </div>
@@ -83,12 +85,27 @@
 
   <!-- Thông tin phiên -->
   <div class="card" id="sessionCard" hidden>
-    <div style="display:grid;gap:6px">
+    <div style="display:grid;gap:10px">
       <div class="row" style="justify-content:space-between">
         <h2 id="sTitle" style="margin:0;font-size:19px">—</h2>
         <span class="step-pill" id="phaseBadge" hidden></span>
       </div>
       <p id="sMeta" class="hint" style="margin:0"></p>
+
+      <!-- Thời gian bắt đầu / kết thúc của phiên -->
+      <div class="time-info-box" id="sTimeBox">
+        <div><small>Bắt đầu</small><strong id="sStartVal">Mở ngay</strong></div>
+        <div><small>Kết thúc <span id="sTimeStatus"></span></small><strong id="sEndVal">Không giới hạn</strong></div>
+      </div>
+
+      <!-- Đếm ngược thời gian còn lại của QR xoay -->
+      <div class="token-timer ok" id="tokenTimerBox" hidden>
+        <div class="row" style="justify-content:space-between">
+          <strong id="tokenTimerText">Mã QR còn hiệu lực: 120s</strong>
+          <button type="button" class="btn sm" id="btnRescanToken">Quét lại QR mới</button>
+        </div>
+        <div class="timer-bar-wrap"><div class="timer-bar-fill" id="tokenTimerBar"></div></div>
+      </div>
     </div>
     <div id="mapWrap" style="margin-top:12px" hidden>
       <div id="map"></div>
@@ -164,6 +181,7 @@
 <div id="toast" role="status"></div>
 <script src="js/config.js"></script>
 <script src="js/nav.js"></script>
+<script src="js/qr-scanner.js"></script>
 <script src="js/checkin.js"></script>
 </body>
 </html>

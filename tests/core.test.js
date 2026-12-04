@@ -109,4 +109,12 @@ assert.strictEqual(ana.perPerson[0].email, 'a@g.com');
 assert.strictEqual(ana.perPerson[0].attended, 2);
 assert.strictEqual(ana.perPerson[0].ratePct, 100);
 
+// issueFillTicket_ & verifyFillTicket_
+const ft = ctx.issueFillTicket_(hm, 'sec', 'S1', now, 120);
+assert.ok(ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 60000));
+assert.ok(ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 120000));
+assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 121000)); // hết hạn
+assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S2', ft.ticket, now + 1000));   // sai session
+assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket + 'A', now + 1000)); // giả mạo
+
 console.log('OK: tất cả test Core đạt');

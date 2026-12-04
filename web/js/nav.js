@@ -26,6 +26,16 @@
         }
       });
     }
+    var scanBtns = document.querySelectorAll('.btn-scan-qr');
+    for (var k = 0; k < scanBtns.length; k++) {
+      scanBtns[k].addEventListener('click', function () {
+        if (root.DiemDanhScanner) {
+          root.DiemDanhScanner.open(function (rawText) {
+            root.DiemDanhScanner.handleAttendanceQr(rawText);
+          });
+        }
+      });
+    }
   }
 
   root.DiemDanhNav = { init: init };

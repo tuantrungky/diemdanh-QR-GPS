@@ -69,6 +69,27 @@ function tokenValidShort_(hmacFn, secret, sessionId, token, nowMs, rotateSec) {
   return false;
 }
 
+/**
+ * Cấp vé điền form ngắn hạn (mặc định 120s) sau khi người tham dự quét đúng QR xoay đang chạy.
+ */
+function issueFillTicket_(hmacFn, secret, sessionId, nowMs, ttlSec) {
+  var ttl = Math.max(30, Number(ttlSec) || 120);
+  var expMs = nowMs + ttl * 1000;
+  var sig = String(hmacFn(secret, 'TICKET|' + sessionId + '|' + expMs)).slice(0, 16).toUpperCase();
+  return { ticket: expMs + '.' + sig, expiresAt: expMs, ttlSec: ttl };
+}
+
+function verifyFillTicket_(hmacFn, secret, sessionId, ticket, nowMs) {
+  var raw = String(ticket || '').trim();
+  var dot = raw.indexOf('.');
+  if (dot <= 0) return false;
+  var expMs = Number(raw.slice(0, dot));
+  var sig = raw.slice(dot + 1).toUpperCase();
+  if (!isFinite(expMs) || nowMs > expMs) return false;
+  var expected = String(hmacFn(secret, 'TICKET|' + sessionId + '|' + expMs)).slice(0, 16).toUpperCase();
+  return sig === expected;
+}
+
 /** Gắn cờ bất thường (chỉ gắn cờ, không chặn). rows: các dòng Attendance của phiên. */
 function anomalyFlags_(row, rows) {
   var flags = [];

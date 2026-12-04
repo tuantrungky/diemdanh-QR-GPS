@@ -61,6 +61,7 @@
       <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
       <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
     </nav>
+    <button type="button" class="btn sm p btn-scan-qr">Quét QR</button>
   </div>
 </header>
 
@@ -89,7 +90,10 @@
         <h3 style="margin-top:10px">Điểm danh trên điện thoại</h3>
         <p>Quét mã QR hoặc nhập mã phiên để xác nhận có mặt tại đúng phòng họp / lớp học qua GPS.</p>
       </div>
-      <a class="btn" href="checkin.html">Mở trang Điểm danh</a>
+      <div class="row">
+        <button type="button" class="btn p btn-scan-qr">Quét QR ngay</button>
+        <a class="btn" href="checkin.html">Nhập mã phiên</a>
+      </div>
     </div>
 
     <div class="hub-card">
@@ -152,6 +156,7 @@
 
 <div id="toast" role="status"></div>
 <script src="js/config.js"></script>
+<script src="js/qr-scanner.js"></script>
 <script src="js/nav.js"></script>
 <script>
 (function () {

@@ -111,6 +111,27 @@ function getPublicConfig_() {
 function getSessionPublic_(req) {
   var s = findSession_(req.sessionId);
   var cfg = getConfigMap_();
+  var nowMs = Date.now();
+  var qrMode = String(s.QrMode || 'static').toLowerCase();
+  var rotateSec = Math.max(10, Number(s.RotateSec) || 30);
+
+  var tokenStatus = 'STATIC';
+  var fillTicket = '';
+  var tokenExpiresInSec = 0;
+  if (qrMode === 'rotating') {
+    var tok = String(req.token || '').trim();
+    if (!tok) {
+      tokenStatus = 'MISSING';
+    } else if (tokenValidShort_(hmacHex_, getServerSecret_(), s.SessionId, tok, nowMs, rotateSec)) {
+      var tk = issueFillTicket_(hmacHex_, getServerSecret_(), s.SessionId, nowMs, 120);
+      tokenStatus = 'VALID';
+      fillTicket = tk.ticket;
+      tokenExpiresInSec = tk.ttlSec;
+    } else {
+      tokenStatus = 'EXPIRED';
+    }
+  }
+
   return {
     ok: true,
     session: {
@@ -118,8 +139,8 @@ function getSessionPublic_(req) {
       title: s.Title,
       locationName: s.LocationName,
       effectiveRadius: effectiveRadius_(s.HostAccuracy, s.Radius_m),
-      qrMode: s.QrMode || 'static',
-      rotateSec: Number(s.RotateSec) || 30,
+      qrMode: qrMode,
+      rotateSec: rotateSec,
       accessMode: s.AccessMode || 'open',
       requirePin: !!String(s.PinHash || '').trim(),
       requireGoogle: toBool_(s.RequireGoogle),
@@ -128,7 +149,11 @@ function getSessionPublic_(req) {
       startTime: s.StartTime || '',
       endTime: s.EndTime || '',
       active: toBool_(s.Active),
-      exceptionFormUrl: cfg.EXCEPTION_FORM_URL || ''
+      exceptionFormUrl: cfg.EXCEPTION_FORM_URL || '',
+      serverTime: nowMs,
+      tokenStatus: tokenStatus,
+      fillTicket: fillTicket,
+      tokenExpiresInSec: tokenExpiresInSec
     }
   };
 }
@@ -149,8 +174,10 @@ function submitCheckin_(req) {
     var qrMode = String(s.QrMode || 'static').toLowerCase();
     if (qrMode === 'rotating') {
       var rotateSec = Math.max(10, Number(s.RotateSec) || 30);
-      var okTok = tokenValidShort_(hmacHex_, getServerSecret_(), s.SessionId, req.token, nowMs, rotateSec);
-      if (!okTok) return { ok: false, error: 'TOKEN_EXPIRED' };
+      var secret = getServerSecret_();
+      var okTok = tokenValidShort_(hmacHex_, secret, s.SessionId, req.token, nowMs, rotateSec);
+      var okTicket = verifyFillTicket_(hmacHex_, secret, s.SessionId, req.fillTicket, nowMs);
+      if (!okTok && !okTicket) return { ok: false, error: 'TOKEN_EXPIRED' };
     }
 
     var pinHash = String(s.PinHash || '').trim();
