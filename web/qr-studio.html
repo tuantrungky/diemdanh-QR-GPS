@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>QR Studio — Tạo mã QR chuẩn & Điểm danh vị trí</title>
+<title>QR Studio — Tạo mã QR chuẩn &amp; Điểm danh vị trí</title>
+<meta name="theme-color" content="#c8202f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,19 +19,33 @@
 <header>
   <div class="wrap">
     <div class="brand">
-      <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h10v10H3zm3 3v4h4V6zM19 3h10v10H19zm3 3v4h4V6zM3 19h10v10H3zm3 3v4h4v-4zM19 19h4v4h-4zm6 0h4v4h-4zm-3 3h4v4h-4zm-3 3h4v4h-4zm9 0h1v4h-4v-2h3z"/></svg>
+      <button type="button" class="btn-back" aria-label="Quay lại">← Quay lại</button>
+      <img class="brand-logo" src="assets/logo.svg" alt="Logo Điểm danh QR-GPS">
       <div>
-        <h1>QR Studio — Điểm danh &amp; Tùy biến chuẩn</h1>
-        <p>Thiết kế mã QR, gắn logo, kiểm tra quét tự động, xuất PNG / SVG / PDF Poster</p>
+        <h1>QR Studio</h1>
+        <p>Thiết kế mã QR, gắn logo, quét thử &amp; xuất PNG / SVG / PDF Poster</p>
       </div>
     </div>
-    <nav class="hdr-nav">
-      <a class="btn sm" id="openDisplay" href="display.html" target="_blank" rel="noopener">Màn hình chiếu QR xoay</a>
+    <nav class="top-nav" aria-label="Điều hướng chính">
+      <a class="nav-link" data-nav="home" href="index.html">Trang chủ</a>
+      <a class="nav-link" data-nav="host" href="host.html">Chủ trì</a>
+      <a class="nav-link" data-nav="studio" href="qr-studio.html">QR Studio</a>
+      <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
+      <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
+      <a class="btn sm" id="openDisplay" href="display.html" target="_blank" rel="noopener">Chiếu QR xoay</a>
     </nav>
   </div>
 </header>
 
-<main class="wrap">
+<div class="wrap" style="padding-top:14px">
+  <div class="step-guide">
+    <span class="step-pill"><b>1</b> Nhập Nội dung / Mã phiên</span>
+    <span class="step-pill"><b>2</b> Tùy biến Kiểu dáng, Logo &amp; Khung</span>
+    <span class="step-pill"><b>3</b> Bấm Quét thử → Tải PNG / PDF Poster</span>
+  </div>
+</div>
+
+<main class="wrap" style="padding-top:14px">
   <div class="card">
     <div class="seg main" data-k="tab">
       <button type="button" data-v="content">Nội dung</button>
@@ -418,8 +435,17 @@
   </div>
 </div>
 
+<nav class="mobile-nav" aria-label="Điều hướng di động">
+  <a data-nav="home" href="index.html">Trang chủ</a>
+  <a data-nav="host" href="host.html">Chủ trì</a>
+  <a data-nav="studio" href="qr-studio.html">QR Studio</a>
+  <a data-nav="checkin" href="checkin.html">Điểm danh</a>
+  <a data-nav="guide" href="guide.html">Hướng dẫn</a>
+</nav>
+
 <div id="toast" role="status"></div>
 
+<script src="js/nav.js"></script>
 <script src="js/presets.js"></script>
 <script src="js/qr-engine.js"></script>
 <script src="js/qr-verify.js"></script>

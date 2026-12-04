@@ -7,14 +7,15 @@ var SCHEMA = {
     'SessionId', 'HostEmail', 'Title', 'LocationName', 'Lat', 'Lng',
     'HostAccuracy', 'Radius_m', 'QrMode', 'RotateSec', 'AccessMode',
     'PinHash', 'StartTime', 'EndTime', 'Active', 'EmailConfirm',
-    'EmailSummary', 'CreatedAt'
+    'EmailSummary', 'CreatedAt', 'RequireGoogle', 'TwoPhase', 'CurrentPhase'
   ],
   Roster: ['SessionId', 'Email', 'UserCode', 'FullName', 'Unit'],
   Attendance: [
     'Timestamp', 'SessionId', 'Email', 'UserCode', 'FullName', 'Unit',
     'Lat', 'Lng', 'Accuracy', 'Distance_m', 'EffectiveRadius_m',
-    'Status', 'Flags', 'DeviceHash', 'UserAgent', 'ReviewedBy', 'Note'
+    'Status', 'Flags', 'DeviceHash', 'UserAgent', 'ReviewedBy', 'Note', 'Phase'
   ],
+  Groups: ['GroupId', 'HostEmail', 'GroupName', 'MembersJson', 'UpdatedAt'],
   Exceptions: ['Timestamp', 'SessionId', 'Email', 'UserCode', 'FullName', 'Reason', 'Status', 'ReviewedBy'],
   Config: ['Key', 'Value', 'Description']
 };
@@ -43,6 +44,14 @@ function setupDatabase() {
     } else if (sh.getLastRow() === 0) {
       sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#f3f4f6');
       sh.setFrozenRows(1);
+    } else {
+      // Nâng cấp an toàn: nối thêm các cột mới vào cuối hàng tiêu đề nếu sheet cũ thiếu cột
+      var lastCol = sh.getLastColumn();
+      var existing = lastCol > 0 ? sh.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+      var missing = headers.slice(existing.length);
+      if (missing.length) {
+        sh.getRange(1, existing.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold').setBackground('#f3f4f6');
+      }
     }
   });
 
@@ -66,7 +75,7 @@ function setupDatabase() {
     }
   }
   getServerSecret_();
-  return 'Đã khởi tạo xong 6 bảng trong Google Sheet.';
+  return 'Đã khởi tạo / cập nhật xong 7 bảng trong Google Sheet.';
 }
 
 function onOpen() {

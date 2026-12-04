@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hướng dẫn sử dụng — Điểm danh QR + GPS</title>
+<meta name="theme-color" content="#c8202f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/studio.css">
+<style>
+.g-wrap { max-width: 900px; margin: 0 auto; padding: 18px 16px 48px; display: grid; gap: 16px; }
+.g-list { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; }
+.g-list li b { color: var(--ink); }
+.g-faq { display: grid; gap: 10px; }
+.g-faq details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: var(--bg); }
+.g-faq summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.g-faq p { margin: 8px 0 0; font-size: 13.5px; color: var(--mut); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <button type="button" class="btn-back" aria-label="Quay lại">← Quay lại</button>
+      <img class="brand-logo" src="assets/logo.svg" alt="Logo Điểm danh QR-GPS">
+      <div>
+        <h1>Hướng dẫn sử dụng</h1>
+        <p>Trình tự từng bước cho người mới (Quản trị, Chủ trì &amp; Người tham dự)</p>
+      </div>
+    </div>
+    <nav class="top-nav" aria-label="Điều hướng chính">
+      <a class="nav-link" data-nav="home" href="index.html">Trang chủ</a>
+      <a class="nav-link" data-nav="host" href="host.html">Chủ trì</a>
+      <a class="nav-link" data-nav="studio" href="qr-studio.html">QR Studio</a>
+      <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
+      <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
+    </nav>
+  </div>
+</header>
+
+<div class="g-wrap">
+  <div class="seg main" id="guideTabs">
+    <button type="button" class="on" data-g="host">1. Chủ trì / Giảng viên</button>
+    <button type="button" data-g="user">2. Người tham dự</button>
+    <button type="button" data-g="admin">3. Quản trị (Cài đặt 1 lần)</button>
+    <button type="button" data-g="faq">4. Hỏi đáp nhanh</button>
+  </div>
+
+  <!-- CHỦ TRÌ -->
+  <div class="card" id="gHost">
+    <div class="panel" style="margin:0">
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">1</span><span>Đăng nhập trang Chủ trì</span></div>
+        <ol class="g-list">
+          <li>Bấm <b>Chủ trì</b> trên thanh menu → bấm nút <b>Đăng nhập bằng Google</b>.</li>
+          <li>Gmail của bạn phải nằm trong sheet <code>Hosts</code> (nếu chưa có, nhờ Quản trị viên thêm 1 dòng vào Google Sheet).</li>
+        </ol>
+      </div>
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">2</span><span>Tạo phiên ngay tại phòng họp / lớp học</span></div>
+        <ol class="g-list">
+          <li>Nhập <b>Tên buổi họp/học</b> và <b>Tên phòng</b>.</li>
+          <li>Bấm nút đỏ <b>Tôi đang ở đây (Lấy GPS 8s)</b> (hoặc chấm bản đồ / tìm địa chỉ). Hệ thống tự đặt bán kính tối thiểu <code>30m</code>.</li>
+          <li>Chọn kiểu QR: <b>QR xoay chiếu màn hình</b> (nếu có máy chiếu) hoặc <b>QR cố định + PIN 4 số</b> (nếu in giấy dán).</li>
+          <li>Chọn <b>Phiên mở</b> hoặc <b>Theo danh sách (Roster)</b>, kiểm tra mục Email (mặc định đã tắt mail từng người, chỉ bật mail tổng kết cho chủ trì) → bấm <b>Tạo phiên điểm danh</b>.</li>
+        </ol>
+      </div>
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">3</span><span>Chiếu mã hoặc In Poster &amp; Xuất báo cáo</span></div>
+        <ol class="g-list">
+          <li>Ở tab <b>Danh sách phiên</b>: bấm <b>Chiếu QR xoay</b> để mở màn hình máy chiếu (bấm <b>Toàn màn hình</b>), hoặc bấm <b>Mở QR Studio</b> để thêm logo, bấm <b>Quét thử</b> rồi xuất PNG / PDF Poster.</li>
+          <li>Trong buổi: bấm <b>Báo cáo &amp; Duyệt</b> để duyệt các ca sát biên (<code>BORDERLINE</code>), hoặc bấm <b>+20m bán kính</b> nếu GPS trong nhà quá yếu.</li>
+          <li>Cuối buổi: bấm <b>Xuất Excel (.xlsx)</b> / <b>PDF</b> / <b>Gửi email tổng kết ngay</b>, rồi bấm <b>Đóng phiên</b>.</li>
+        </ol>
+      </div>
+      <div class="row">
+        <a class="btn p" href="host.html">Đi tới trang Chủ trì ngay</a>
+        <a class="btn" href="qr-studio.html">Đi tới QR Studio</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- NGƯỜI THAM DỰ -->
+  <div class="card" id="gUser" hidden>
+    <div class="panel" style="margin:0">
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">1</span><span>Quét mã QR đúng trình duyệt</span></div>
+        <ol class="g-list">
+          <li>Dùng Camera điện thoại quét mã QR trên màn hình hoặc poster.</li>
+          <li>Nếu mở bằng <b>Zalo / Facebook / Messenger</b>, hãy bấm menu góc trên chọn <b>"Mở bằng Chrome / Safari"</b> để không bị chặn GPS.</li>
+        </ol>
+      </div>
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">2</span><span>Điền thông tin &amp; Bật GPS</span></div>
+        <ol class="g-list">
+          <li>Đăng nhập Google (nếu muốn) hoặc nhập <b>Họ tên + Mã NV/MSSV</b>.</li>
+          <li>Nhập <b>Mã PIN 4 số</b> (nếu chủ trì đọc tại phòng) và tick đồng ý lấy vị trí GPS.</li>
+          <li>Bấm <b>Lấy vị trí GPS &amp; Điểm danh ngay</b> và giữ yên máy 4 giây.</li>
+        </ol>
+      </div>
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">3</span><span>Xử lý khi báo ngoài phạm vi / GPS yếu</span></div>
+        <ol class="g-list">
+          <li>Trên iPhone: vào <i>Cài đặt → Quyền riêng tư → Dịch vụ định vị → Safari</i>, bật <b>Vị trí chính xác</b>.</li>
+          <li>Di chuyển gần cửa sổ hơn và bấm <b>Thử lại</b>, hoặc bấm <b>Gửi Google Form giải trình</b>.</li>
+        </ol>
+      </div>
+      <a class="btn p" href="checkin.html">Mở trang Điểm danh</a>
+    </div>
+  </div>
+
+  <!-- QUẢN TRỊ VIÊN -->
+  <div class="card" id="gAdmin" hidden>
+    <div class="panel" style="margin:0">
+      <div class="notice">
+        <b>Tại sao khi quét QR bị hỏi link <code>/exec</code>?</b> Vì trong file <code>web/js/config.js</code> hiện đang để trống <code>apiUrl</code>. Bạn chỉ cần dán URL <code>/exec</code> và <code>googleClientId</code> vào <code>web/js/config.js</code> rồi push lên GitHub 1 lần là mọi điện thoại sẽ tự kết nối.
+      </div>
+      <ol class="g-list">
+        <li><b>Google Cloud:</b> Tạo OAuth Client ID loại Web, thêm origin <code>https://tuantrungky.github.io</code>.</li>
+        <li><b>Apps Script:</b> Dán 5 file trong <code>apps-script/</code>, chạy <code>setupDatabase()</code>, thêm <code>GOOGLE_CLIENT_ID</code> vào Script Properties, Deploy Web App (<i>Execute as: Me</i>, <i>Access: Anyone</i>).</li>
+        <li><b>Google Form giải trình (1 lần duy nhất):</b> Tạo 1 Form gồm các câu hỏi <code>Mã phiên</code>, <code>Họ tên</code>, <code>Mã NV/MSSV</code>, <code>Email</code>, <code>Lý do giải trình</code>; nối vào cùng Google Sheet; gắn trigger <code>onFormSubmit</code>; dán link Form vào sheet <code>Config</code> (<code>EXCEPTION_FORM_URL</code>) và <code>web/js/config.js</code>.</li>
+        <li><b>Cập nhật code frontend:</b> Điền <code>apiUrl</code>, <code>googleClientId</code>, <code>exceptionFormUrl</code> vào <code>web/js/config.js</code> và push lên nhánh <code>main</code> của GitHub.</li>
+      </ol>
+      <a class="btn" href="index.html">Mở Cài đặt kết nối ở Trang chủ</a>
+    </div>
+  </div>
+
+  <!-- FAQ -->
+  <div class="card" id="gFaq" hidden>
+    <div class="g-faq">
+      <details open>
+        <summary>Google Form giải trình có cần tạo lại cho từng buổi họp/học không?</summary>
+        <p><b>Không.</b> Bạn chỉ tạo duy nhất 1 Google Form dùng chung cho cả hệ thống. Người gửi chỉ cần điền đúng <b>Mã phiên</b> của buổi đó, hệ thống tự gom vào sheet <code>Exceptions</code>.</p>
+      </details>
+      <details>
+        <summary>Đã dùng QR xoay rồi thì có cần kiểm tra GPS nữa không?</summary>
+        <p><b>Có.</b> QR xoay chống chụp ảnh gửi qua nhóm chat, nhưng nếu ai đó gọi video/chụp gửi ngay trong 5–10 giây thì GPS sẽ chặn người ở xa phòng. Ngược lại, nếu có người dùng app giả lập GPS thì QR xoay sẽ chặn họ.</p>
+      </details>
+      <details>
+        <summary>Tắt email xác nhận từng người, chỉ gửi email tổng kết cho chủ trì ở đâu?</summary>
+        <p>Ở trang <b>Chủ trì → Tạo phiên mới (Bước 4)</b>: bỏ tick <i>Gửi email xác nhận cho từng người</i> (mặc định đã tắt) và giữ tick <i>Tự gửi email tổng kết cho chủ trì khi kết thúc</i> (mặc định đã bật). Nhớ điền giờ kết thúc và bật trigger 5 phút cho hàm <code>processScheduledTasks</code> trong Apps Script.</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<nav class="mobile-nav" aria-label="Điều hướng di động">
+  <a data-nav="home" href="index.html">Trang chủ</a>
+  <a data-nav="host" href="host.html">Chủ trì</a>
+  <a data-nav="studio" href="qr-studio.html">QR Studio</a>
+  <a data-nav="checkin" href="checkin.html">Điểm danh</a>
+  <a data-nav="guide" href="guide.html">Hướng dẫn</a>
+</nav>
+
+<script src="js/nav.js"></script>
+<script>
+(function () {
+  window.DiemDanhNav.init('guide', 'index.html');
+  var tabs = document.querySelectorAll('#guideTabs button');
+  var panels = { host: '#gHost', user: '#gUser', admin: '#gAdmin', faq: '#gFaq' };
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].onclick = function () {
+      var k = this.dataset.g;
+      for (var j = 0; j < tabs.length; j++) tabs[j].classList.toggle('on', tabs[j] === this);
+      Object.keys(panels).forEach(function (p) {
+        document.querySelector(panels[p]).hidden = p !== k;
+      });
+    };
+  }
+})();
+</script>
+</body>
+</html>

@@ -4,16 +4,32 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hệ thống Điểm danh QR + GPS</title>
+<meta name="theme-color" content="#c8202f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/studio.css">
 <style>
+.hub-wrap { max-width: 1080px; margin: 0 auto; padding: 20px 20px 44px; display: grid; gap: 18px; }
+.hero {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.hero h2 { margin: 0; font-size: 20px; }
+.hero p { margin: 6px 0 0; color: var(--mut); font-size: 14px; max-width: 620px; }
 .hub-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
   gap: 16px;
-  margin-top: 20px;
 }
 .hub-card {
   background: var(--card);
@@ -21,71 +37,89 @@
   border-radius: 14px;
   padding: 18px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   align-content: space-between;
 }
-.hub-card h2 { margin: 0; font-size: 17px; }
-.hub-card p { margin: 0; font-size: 13.5px; color: var(--mut); }
-.hub-wrap { max-width: 1060px; margin: 0 auto; padding: 20px 20px 44px; }
+.hub-card h3 { margin: 0; font-size: 16.5px; }
+.hub-card p { margin: 6px 0 0; font-size: 13.5px; color: var(--mut); }
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
     <div class="brand">
-      <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h10v10H3zm3 3v4h4V6zM19 3h10v10H19zm3 3v4h4V6zM3 19h10v10H3zm3 3v4h4v-4zM19 19h4v4h-4zm6 0h4v4h-4zm-3 3h4v4h-4zm-3 3h4v4h-4zm9 0h1v4h-4v-2h3z"/></svg>
+      <img class="brand-logo" src="assets/logo.svg" alt="Logo Điểm danh QR-GPS">
       <div>
         <h1>Điểm danh QR + GPS</h1>
-        <p>Tạo mã QR chuẩn ISO, định vị đúng vị trí qua Google Sheets &amp; Apps Script</p>
+        <p>Tạo mã QR chuẩn, định vị đúng vị trí qua Google Sheets &amp; Apps Script</p>
       </div>
     </div>
+    <nav class="top-nav" aria-label="Điều hướng chính">
+      <a class="nav-link" data-nav="home" href="index.html">Trang chủ</a>
+      <a class="nav-link" data-nav="host" href="host.html">Chủ trì</a>
+      <a class="nav-link" data-nav="studio" href="qr-studio.html">QR Studio</a>
+      <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
+      <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
+    </nav>
   </div>
 </header>
 
 <div class="hub-wrap">
+  <section class="hero">
+    <div>
+      <h2>Chọn vai trò của bạn để bắt đầu</h2>
+      <p>Người chủ trì tạo phiên điểm danh và chiếu mã QR; người tham dự quét mã QR trên điện thoại để xác nhận có mặt đúng vị trí.</p>
+    </div>
+    <a class="btn" href="guide.html">Xem hướng dẫn người mới (3 phút)</a>
+  </section>
+
   <div class="hub-grid">
     <div class="hub-card">
       <div>
-        <h2>1. Dành cho Chủ trì / Giảng viên</h2>
-        <p>Đăng nhập Google, chọn vị trí họp/dạy (GPS, bản đồ hoặc địa chỉ), tạo phiên (Mở hoặc Danh sách), duyệt ca sát biên và xuất CSV / XLSX / PDF.</p>
+        <span class="step-pill"><b>1</b> Chủ trì / Giảng viên</span>
+        <h3 style="margin-top:10px">Tạo buổi họp &amp; Xem báo cáo</h3>
+        <p>Đăng nhập Google, lấy vị trí tại chỗ, mở QR chiếu hoặc QR in, duyệt ca sát biên và xuất Excel / PDF.</p>
       </div>
       <a class="btn p" href="host.html">Mở trang Chủ trì</a>
     </div>
 
     <div class="hub-card">
       <div>
-        <h2>2. QR Studio (Thiết kế &amp; In Poster)</h2>
-        <p>Tạo mã QR chuẩn có logo, màu gradient, kiểm tra quét tự động bằng jsQR và xuất PNG / SVG / PDF Poster A4, A5, Standee.</p>
+        <span class="step-pill"><b>2</b> Người tham dự</span>
+        <h3 style="margin-top:10px">Điểm danh trên điện thoại</h3>
+        <p>Quét mã QR hoặc nhập mã phiên để xác nhận có mặt tại đúng phòng họp / lớp học qua GPS.</p>
+      </div>
+      <a class="btn" href="checkin.html">Mở trang Điểm danh</a>
+    </div>
+
+    <div class="hub-card">
+      <div>
+        <span class="step-pill"><b>3</b> Thiết kế QR</span>
+        <h3 style="margin-top:10px">QR Studio &amp; In Poster</h3>
+        <p>Tùy biến màu sắc, chèn logo cơ quan, kiểm tra quét tự động và xuất ảnh PNG / SVG / PDF Poster A4.</p>
       </div>
       <a class="btn" href="qr-studio.html">Mở QR Studio</a>
     </div>
 
     <div class="hub-card">
       <div>
-        <h2>3. Màn hình chiếu QR xoay</h2>
-        <p>Chiếu toàn màn hình trên máy chiếu/TV với token đổi tự động mỗi 30–60 giây để chống chụp ảnh gửi nhóm chat.</p>
+        <span class="step-pill"><b>4</b> Máy chiếu / TV</span>
+        <h3 style="margin-top:10px">Màn hình chiếu QR xoay</h3>
+        <p>Hiển thị mã QR toàn màn hình đổi token mỗi 30–60 giây để ngăn chụp ảnh gửi nhóm chat.</p>
       </div>
       <a class="btn" href="display.html">Mở màn hình chiếu</a>
     </div>
-
-    <div class="hub-card">
-      <div>
-        <h2>4. Trang Điểm danh (Di động)</h2>
-        <p>Trang mở ra khi người tham dự quét mã QR: hiển thị bản đồ vùng cho phép, lấy GPS chính xác và gửi kết quả.</p>
-      </div>
-      <a class="btn" href="checkin.html">Mở trang Điểm danh</a>
-    </div>
   </div>
 
-  <div class="card" style="margin-top:20px">
-    <div class="row" style="justify-content:space-between">
-      <div>
-        <h2 style="margin:0;font-size:16px">Cài đặt kết nối Apps Script &amp; Google Sign-In</h2>
-        <p class="hint" style="margin-top:4px">Lưu trên trình duyệt hiện tại (hoặc điền sẵn trong <code>web/js/config.js</code> trước khi push lên GitHub).</p>
-      </div>
+  <details class="adv-box" id="cfgDetails">
+    <summary>
+      <span>Cài đặt kết nối hệ thống (dành cho Quản trị viên)</span>
       <span id="connStatus" class="hint" style="margin:0;font-weight:600"></span>
-    </div>
+    </summary>
     <div class="panel" style="margin-top:14px">
+      <p class="hint" style="margin:0">
+        <b>Mẹo:</b> Hãy dán URL <code>/exec</code> và <code>Client ID</code> vào file <code>web/js/config.js</code> rồi push lên GitHub. Khi đó mọi điện thoại quét QR sẽ tự kết nối mà không bao giờ bị hỏi nhập link <code>/exec</code>.
+      </p>
       <div>
         <label for="cfgApi">URL Web App Apps Script (…/exec)</label>
         <input type="url" id="cfgApi" placeholder="https://script.google.com/macros/s/.../exec">
@@ -101,20 +135,30 @@
         </div>
       </div>
       <div class="row">
-        <button type="button" class="btn p" id="btnSaveCfg">Lưu cấu hình</button>
+        <button type="button" class="btn p" id="btnSaveCfg">Lưu cấu hình trên máy này</button>
         <button type="button" class="btn" id="btnTestApi">Kiểm tra kết nối (Ping)</button>
-        <a class="btn sm" href="spike.html">Mở trang Spike kiểm thử</a>
       </div>
     </div>
-  </div>
+  </details>
 </div>
+
+<nav class="mobile-nav" aria-label="Điều hướng di động">
+  <a data-nav="home" href="index.html">Trang chủ</a>
+  <a data-nav="host" href="host.html">Chủ trì</a>
+  <a data-nav="studio" href="qr-studio.html">QR Studio</a>
+  <a data-nav="checkin" href="checkin.html">Điểm danh</a>
+  <a data-nav="guide" href="guide.html">Hướng dẫn</a>
+</nav>
 
 <div id="toast" role="status"></div>
 <script src="js/config.js"></script>
+<script src="js/nav.js"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
   var C = window.DiemDanhConfig;
+  window.DiemDanhNav.init('home', 'index.html');
+
   function toast(m) {
     var t = $('#toast'); t.textContent = m; t.classList.add('show');
     setTimeout(function () { t.classList.remove('show'); }, 2600);
@@ -124,7 +168,8 @@
     $('#cfgApi').value = cfg.apiUrl;
     $('#cfgCid').value = cfg.googleClientId;
     $('#cfgForm').value = cfg.exceptionFormUrl;
-    $('#connStatus').textContent = cfg.apiUrl ? 'Đã có URL API' : 'Chưa cấu hình URL API';
+    $('#connStatus').textContent = cfg.apiUrl ? 'Đã kết nối' : 'Chưa cấu hình URL /exec';
+    if (!cfg.apiUrl) $('#cfgDetails').open = true;
   }
   $('#btnSaveCfg').onclick = function () {
     C.saveConfig({
@@ -133,7 +178,7 @@
       exceptionFormUrl: $('#cfgForm').value
     });
     load();
-    toast('Đã lưu cấu hình trên trình duyệt.');
+    toast('Đã lưu cấu hình trên trình duyệt này.');
   };
   $('#btnTestApi').onclick = function () {
     var url = $('#cfgApi').value.trim();
@@ -149,6 +194,7 @@
     });
   };
   load();
+  C.loadRemoteConfig().then(load);
 })();
 </script>
 </body>

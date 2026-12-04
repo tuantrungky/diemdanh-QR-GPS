@@ -111,12 +111,16 @@ function checkRosterMatch_(rosterRows, email, userCode) {
 }
 
 /** Tổng hợp số liệu điểm danh và danh sách vắng mặt (nếu có Roster). */
-function summarizeAttendance_(attendanceRows, rosterRows) {
+function summarizeAttendance_(attendanceRows, rosterRows, twoPhase) {
   var valid = 0, borderline = 0, approved = 0, rejected = 0, flagged = 0;
+  var countIn = 0, countOut = 0;
   var presentEmails = {}, presentCodes = {};
+  var phaseMap = {}; // userKey -> { IN: bool, OUT: bool }
+
   for (var i = 0; i < attendanceRows.length; i++) {
     var a = attendanceRows[i];
     var st = String(a.Status || a.status || '').toUpperCase();
+    var ph = String(a.Phase || a.phase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
     if (st === 'VALID') valid++;
     else if (st === 'BORDERLINE') borderline++;
     else if (st === 'APPROVED') approved++;
@@ -125,11 +129,23 @@ function summarizeAttendance_(attendanceRows, rosterRows) {
     if (String(a.Flags || a.flags || '').trim()) flagged++;
 
     if (st === 'VALID' || st === 'BORDERLINE' || st === 'APPROVED') {
+      if (ph === 'OUT') countOut++; else countIn++;
       var em = String(a.Email || a.email || '').trim().toLowerCase();
       var cd = String(a.UserCode || a.userCode || '').trim().toLowerCase();
       if (em) presentEmails[em] = true;
       if (cd) presentCodes[cd] = true;
+      var uKey = em || cd || String(a.FullName || '').trim().toLowerCase();
+      if (uKey) {
+        if (!phaseMap[uKey]) phaseMap[uKey] = { IN: false, OUT: false };
+        phaseMap[uKey][ph] = true;
+      }
     }
+  }
+
+  var completedBoth = 0;
+  var pKeys = Object.keys(phaseMap);
+  for (var pk = 0; pk < pKeys.length; pk++) {
+    if (phaseMap[pKeys[pk]].IN && phaseMap[pKeys[pk]].OUT) completedBoth++;
   }
 
   var absent = [];
@@ -149,6 +165,106 @@ function summarizeAttendance_(attendanceRows, rosterRows) {
     approved: approved,
     rejected: rejected,
     flagged: flagged,
+    countIn: countIn,
+    countOut: countOut,
+    completedBoth: twoPhase ? completedBoth : Object.keys(phaseMap).length,
     absent: absent
   };
+}
+
+/** Tổng hợp chuyên cần qua nhiều phiên của chủ trì. */
+function buildAnalytics_(sessions, attendanceRows) {
+  var sessMap = {};
+  var perSession = [];
+  var totalCheckins = 0;
+  var personMap = {}; // userKey -> { key, email, userCode, fullName, unit, sessions:{}, checkins }
+
+  for (var i = 0; i < sessions.length; i++) {
+    var s = sessions[i];
+    var sid = String(s.SessionId || s.sessionId || '');
+    var entry = {
+      sessionId: sid,
+      title: s.Title || s.title || sid,
+      locationName: s.LocationName || s.locationName || '',
+      createdAt: s.CreatedAt || s.createdAt || '',
+      twoPhase: s.TwoPhase === true || String(s.TwoPhase).toLowerCase() === 'true' || !!s.twoPhase,
+      validCount: 0,
+      rejectedCount: 0
+    };
+    sessMap[sid] = entry;
+    perSession.push(entry);
+  }
+
+  for (var j = 0; j < attendanceRows.length; j++) {
+    var a = attendanceRows[j];
+    var aSid = String(a.SessionId || a.sessionId || '');
+    var se = sessMap[aSid];
+    if (!se) continue;
+    var st = String(a.Status || a.status || '').toUpperCase();
+    var ok = st === 'VALID' || st === 'BORDERLINE' || st === 'APPROVED';
+    if (ok) {
+      se.validCount++;
+      totalCheckins++;
+      var em = String(a.Email || a.email || '').trim().toLowerCase();
+      var cd = String(a.UserCode || a.userCode || '').trim().toLowerCase();
+      var key = em || cd || String(a.FullName || '').trim().toLowerCase();
+      if (key) {
+        if (!personMap[key]) {
+          personMap[key] = {
+            key: key,
+            email: em,
+            userCode: a.UserCode || a.userCode || '',
+            fullName: a.FullName || a.fullName || '',
+            unit: a.Unit || a.unit || '',
+            sessions: {},
+            checkins: 0
+          };
+        }
+        personMap[key].sessions[aSid] = true;
+        personMap[key].checkins++;
+      }
+    } else {
+      se.rejectedCount++;
+    }
+  }
+
+  var perPerson = Object.keys(personMap).map(function (k) {
+    var p = personMap[k];
+    var attended = Object.keys(p.sessions).length;
+    return {
+      email: p.email,
+      userCode: p.userCode,
+      fullName: p.fullName,
+      unit: p.unit,
+      attended: attended,
+      totalSessions: sessions.length,
+      ratePct: sessions.length ? Math.round((attended / sessions.length) * 100) : 0,
+      checkins: p.checkins
+    };
+  }).sort(function (a, b) {
+    return b.attended - a.attended || b.checkins - a.checkins;
+  });
+
+  return {
+    totalSessions: sessions.length,
+    totalCheckins: totalCheckins,
+    avgPerSession: sessions.length ? Math.round((totalCheckins / sessions.length) * 10) / 10 : 0,
+    perSession: perSession,
+    perPerson: perPerson
+  };
+}
+
+function escapeHtml_(s) {
+  return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function safeCsvCell_(v) {
+  var s = String(v === undefined || v === null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) {
+    s = "'" + s;
+  }
+  if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
 }

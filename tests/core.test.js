@@ -74,4 +74,39 @@ assert.strictEqual(sum.flagged, 1);
 assert.strictEqual(sum.absent.length, 1);
 assert.strictEqual(sum.absent[0].UserCode, 'NV02');
 
+// escapeHtml_ & safeCsvCell_
+assert.strictEqual(ctx.escapeHtml_('<script>"a"&\'b\'</script>'), '&lt;script&gt;&quot;a&quot;&amp;&#39;b&#39;&lt;/script&gt;');
+assert.strictEqual(ctx.safeCsvCell_('=SUM(A1)'), "'=SUM(A1)");
+assert.strictEqual(ctx.safeCsvCell_('+123'), "'+123");
+assert.strictEqual(ctx.safeCsvCell_('-cmd'), "'-cmd");
+assert.strictEqual(ctx.safeCsvCell_('@evil'), "'@evil");
+assert.strictEqual(ctx.safeCsvCell_('a, "b"'), '"a, ""b"""');
+
+// summarizeAttendance_ 2-phase (IN / OUT / completedBoth)
+const att2P = [
+  { Email: 'a@gmail.com', Status: 'VALID', Phase: 'IN', Flags: '' },
+  { Email: 'a@gmail.com', Status: 'VALID', Phase: 'OUT', Flags: '' },
+  { Email: 'b@gmail.com', Status: 'VALID', Phase: 'IN', Flags: '' }
+];
+const sum2P = ctx.summarizeAttendance_(att2P, [], true);
+assert.strictEqual(sum2P.countIn, 2);
+assert.strictEqual(sum2P.countOut, 1);
+assert.strictEqual(sum2P.completedBoth, 1);
+
+// buildAnalytics_
+const ana = ctx.buildAnalytics_(
+  [{ SessionId: 'S1', Title: 'Buổi 1', TwoPhase: false }, { SessionId: 'S2', Title: 'Buổi 2', TwoPhase: true }],
+  [
+    { SessionId: 'S1', Email: 'a@g.com', FullName: 'A', Status: 'VALID' },
+    { SessionId: 'S2', Email: 'a@g.com', FullName: 'A', Status: 'VALID' },
+    { SessionId: 'S2', Email: 'b@g.com', FullName: 'B', Status: 'OUT_OF_RANGE' }
+  ]
+);
+assert.strictEqual(ana.totalSessions, 2);
+assert.strictEqual(ana.totalCheckins, 2);
+assert.strictEqual(ana.avgPerSession, 1);
+assert.strictEqual(ana.perPerson[0].email, 'a@g.com');
+assert.strictEqual(ana.perPerson[0].attended, 2);
+assert.strictEqual(ana.perPerson[0].ratePct, 100);
+
 console.log('OK: tất cả test Core đạt');

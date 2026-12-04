@@ -48,19 +48,23 @@ function sendHostSummary_(session) {
   var roster = readObjects_('Roster').filter(function (r) {
     return String(r.SessionId) === String(session.SessionId);
   });
-  var sum = summarizeAttendance_(allAtt, roster);
+  var twoPhase = toBool_(session.TwoPhase);
+  var sum = summarizeAttendance_(allAtt, roster, twoPhase);
 
   var csvLines = [SCHEMA.Attendance.join(',')];
   allAtt.forEach(function (row) {
-    csvLines.push(SCHEMA.Attendance.map(function (h) { return csvCell_(row[h]); }).join(','));
+    csvLines.push(SCHEMA.Attendance.map(function (h) { return safeCsvCell_(row[h]); }).join(','));
   });
   var csvBlob = Utilities.newBlob('\uFEFF' + csvLines.join('\r\n'), 'text/csv;charset=utf-8',
     'diemdanh-' + session.SessionId + '.csv');
 
+  var titleSafe = escapeHtml_(session.Title || session.SessionId);
+  var sidSafe = escapeHtml_(session.SessionId);
+  var locSafe = escapeHtml_(session.LocationName || '—');
   var subject = '[Tổng kết điểm danh] ' + (session.Title || session.SessionId);
-  var html = '<h3>Tổng kết phiên: ' + (session.Title || session.SessionId) + '</h3>' +
-    '<p><strong>Mã phiên:</strong> ' + session.SessionId + '<br>' +
-    '<strong>Địa điểm:</strong> ' + (session.LocationName || '—') + '<br>' +
+  var html = '<h3>Tổng kết phiên: ' + titleSafe + '</h3>' +
+    '<p><strong>Mã phiên:</strong> ' + sidSafe + '<br>' +
+    '<strong>Địa điểm:</strong> ' + locSafe + '<br>' +
     '<strong>Bán kính hiệu lực:</strong> ' + effectiveRadius_(session.HostAccuracy, session.Radius_m) + 'm</p>' +
     '<ul>' +
     '<li>Tổng lượt ghi nhận: <strong>' + sum.total + '</strong></li>' +
@@ -69,6 +73,7 @@ function sendHostSummary_(session) {
     '<li>Đã duyệt tay (APPROVED): <strong>' + sum.approved + '</strong></li>' +
     '<li>Từ chối / Ngoài vùng: <strong>' + sum.rejected + '</strong></li>' +
     '<li>Có cờ cảnh báo: <strong>' + sum.flagged + '</strong></li>' +
+    (twoPhase ? ('<li>2 lượt (Vào / Ra / Đủ 2 lượt): <strong>' + sum.countIn + ' / ' + sum.countOut + ' / ' + sum.completedBoth + '</strong></li>') : '') +
     (roster.length ? ('<li>Vắng mặt theo danh sách: <strong>' + sum.absent.length + '/' + roster.length + '</strong></li>') : '') +
     '</ul>' +
     '<p>File CSV chi tiết được đính kèm theo email này. Quota gửi mail còn lại hôm nay: ' + (quota - 1) + '.</p>';

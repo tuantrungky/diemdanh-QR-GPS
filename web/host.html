@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quản lý phiên điểm danh — Dành cho Chủ trì</title>
+<meta name="theme-color" content="#c8202f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -15,7 +18,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 .host-wrap { max-width: 1120px; margin: 0 auto; padding: 18px 20px 48px; display: grid; gap: 18px; }
-#hostMap { width: 100%; height: 280px; border-radius: 12px; border: 1px solid var(--line); z-index: 1; }
+#hostMap { width: 100%; height: 270px; border-radius: 12px; border: 1px solid var(--line); z-index: 1; }
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .stat-box { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .stat-box span { font-size: 12px; color: var(--mut); display: block; }
@@ -36,29 +39,34 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
 <header>
   <div class="wrap">
     <div class="brand">
-      <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h10v10H3zm3 3v4h4V6zM19 3h10v10H19zm3 3v4h4V6zM3 19h10v10H3zm3 3v4h4v-4zM19 19h4v4h-4zm6 0h4v4h-4zm-3 3h4v4h-4zm-3 3h4v4h-4zm9 0h1v4h-4v-2h3z"/></svg>
+      <button type="button" class="btn-back" aria-label="Quay lại">← Quay lại</button>
+      <img class="brand-logo" src="assets/logo.svg" alt="Logo Điểm danh QR-GPS">
       <div>
-        <h1>Quản lý phiên điểm danh</h1>
-        <p>Chọn vị trí tại chỗ, tạo mã QR, duyệt ca sát biên &amp; xuất báo cáo</p>
+        <h1>Trang Chủ trì</h1>
+        <p>Tạo buổi họp/học, chiếu mã QR, duyệt sát biên &amp; xuất báo cáo</p>
       </div>
     </div>
-    <nav class="hdr-nav">
-      <a class="btn sm" href="qr-studio.html">QR Studio</a>
-      <a class="btn sm" href="index.html">Trang chủ</a>
+    <nav class="top-nav" aria-label="Điều hướng chính">
+      <a class="nav-link" data-nav="home" href="index.html">Trang chủ</a>
+      <a class="nav-link" data-nav="host" href="host.html">Chủ trì</a>
+      <a class="nav-link" data-nav="studio" href="qr-studio.html">QR Studio</a>
+      <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
+      <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
     </nav>
   </div>
 </header>
 
 <div class="host-wrap">
-  <!-- Kết nối & Đăng nhập Chủ trì -->
+  <!-- Đăng nhập Chủ trì -->
   <div class="card">
     <div class="row" style="justify-content:space-between">
       <div>
-        <h2 style="margin:0;font-size:16px">1. Đăng nhập Chủ trì (Google Sign-In)</h2>
-        <p class="hint" id="hostStatus" style="margin-top:4px">Chưa đăng nhập. Email của bạn cần nằm trong sheet <code>Hosts</code>.</p>
+        <h2 style="margin:0;font-size:16px">Đăng nhập Chủ trì (Google Sign-In)</h2>
+        <p class="hint" id="hostStatus" style="margin-top:4px">Bấm nút đăng nhập Google bên phải. Email của bạn cần nằm trong sheet <code>Hosts</code>.</p>
       </div>
       <div class="row">
         <div id="hostGisBtn"></div>
+        <button type="button" class="btn sm" id="btnSignOut" hidden>Đăng xuất</button>
         <button type="button" class="btn sm" id="btnToggleCfg">Cài đặt API</button>
       </div>
     </div>
@@ -71,107 +79,134 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
     </div>
   </div>
 
-  <!-- Điều hướng Tab Chủ trì -->
+  <!-- Khu vực làm việc của Chủ trì -->
   <div id="hostWorkspace" hidden>
     <div class="seg main" data-htab>
       <button type="button" class="on" data-v="create">Tạo phiên mới</button>
       <button type="button" data-v="list">Danh sách phiên (<span id="sessionCount">0</span>)</button>
       <button type="button" data-v="report">Báo cáo &amp; Duyệt</button>
+      <button type="button" data-v="groups">Danh sách lớp (<span id="groupCount">0</span>)</button>
+      <button type="button" data-v="analytics">Tổng hợp nhiều buổi</button>
     </div>
 
     <!-- TAB TẠO PHIÊN -->
     <div class="card" id="tabCreate" style="margin-top:16px">
-      <div class="row" style="justify-content:space-between;margin-bottom:12px">
-        <h2 style="margin:0;font-size:17px">Tạo phiên điểm danh mới</h2>
+      <div class="row" style="justify-content:space-between;margin-bottom:14px">
+        <h2 style="margin:0;font-size:17px">Tạo phiên điểm danh mới (4 bước)</h2>
         <button type="button" class="btn sm" id="btnCloneLast">Nhân bản phiên gần nhất</button>
       </div>
       <div class="panel" style="margin:0">
-        <div class="grid2">
-          <div>
-            <label for="fTitle">Tên buổi học / cuộc họp *</label>
-            <input type="text" id="fTitle" placeholder="VD: Giao ban tuần 12">
-          </div>
-          <div>
-            <label for="fLocName">Tên địa điểm</label>
-            <input type="text" id="fLocName" placeholder="VD: Phòng họp A2">
+        <!-- Bước 1 -->
+        <div class="step-section">
+          <div class="step-head"><span class="step-num">1</span><span>Thông tin buổi họp / buổi dạy</span></div>
+          <div class="grid2">
+            <div>
+              <label for="fTitle">Tên buổi học / cuộc họp *</label>
+              <input type="text" id="fTitle" placeholder="VD: Giao ban tuần 12">
+            </div>
+            <div>
+              <label for="fLocName">Tên phòng / địa điểm</label>
+              <input type="text" id="fLocName" placeholder="VD: Phòng họp A2">
+            </div>
           </div>
         </div>
 
-        <!-- 3 cách chọn vị trí -->
-        <div>
-          <div class="lbl">Vị trí điểm danh (chọn 1 trong 3 cách)</div>
-          <div class="row" style="margin-bottom:10px">
+        <!-- Bước 2 -->
+        <div class="step-section">
+          <div class="step-head"><span class="step-num">2</span><span>Chọn vị trí điểm danh (chọn 1 trong 3 cách)</span></div>
+          <div class="row">
             <button type="button" class="btn sm p" id="btnMyGps">Tôi đang ở đây (Lấy GPS 8s)</button>
             <div class="inline-input" style="flex:1;min-width:220px">
-              <input type="text" id="fSearchAddr" placeholder="Tìm địa chỉ (VD: ĐH Bách Khoa) hoặc dán 10.77, 106.70">
+              <input type="text" id="fSearchAddr" placeholder="Tìm địa chỉ hoặc dán 10.77, 106.70">
               <button type="button" class="btn sm" id="btnFindAddr">Tìm</button>
             </div>
           </div>
           <div id="hostMap"></div>
-          <p class="hint" id="gpsLocStatus">Bấm "Tôi đang ở đây" hoặc click trực tiếp lên bản đồ để đặt tâm điểm danh.</p>
-          <div class="grid3" style="margin-top:10px">
+          <p class="hint" id="gpsLocStatus" style="margin:0">Bấm "Tôi đang ở đây" hoặc chạm trực tiếp lên bản đồ để đặt tâm điểm danh.</p>
+          <div class="grid3">
             <div><label for="fLat">Vĩ độ (Lat)</label><input type="number" step="any" id="fLat"></div>
             <div><label for="fLng">Kinh độ (Lng)</label><input type="number" step="any" id="fLng"></div>
             <div>
-              <label for="fRadius">Bán kính cho phép (m) — tối thiểu 30m</label>
+              <label for="fRadius">Bán kính (m) — tối thiểu 30m</label>
               <input type="number" id="fRadius" min="30" max="150" value="30">
             </div>
           </div>
-          <p class="hint" id="gpsMismatchWarn" style="color:var(--warn)" hidden></p>
+          <p class="hint" id="gpsMismatchWarn" style="color:var(--warn);margin:0" hidden></p>
         </div>
 
-        <!-- Kiểu QR & Đối tượng -->
-        <div class="grid2">
-          <div>
-            <div class="lbl">Kiểu mã QR</div>
-            <select id="fQrMode">
-              <option value="rotating">QR xoay chiếu màn hình (khuyên dùng, chống gửi ảnh)</option>
-              <option value="static">QR cố định in/dán (+ mã PIN 4 số đọc tại chỗ)</option>
-            </select>
-          </div>
-          <div id="rotSecBox">
-            <label for="fRotateSec">Chu kỳ đổi token (giây)</label>
-            <select id="fRotateSec">
-              <option value="30">30 giây</option>
-              <option value="45">45 giây</option>
-              <option value="60">60 giây</option>
-            </select>
-          </div>
-          <div id="pinBoxHost" hidden>
-            <label for="fPin">Mã PIN 4 số (tuỳ chọn, đọc to tại chỗ)</label>
-            <div class="inline-input">
-              <input type="text" id="fPin" maxlength="6" placeholder="Để trống nếu không dùng PIN">
-              <button type="button" class="btn sm" id="btnGenHostPin">Ngẫu nhiên</button>
+        <!-- Bước 3 -->
+        <div class="step-section">
+          <div class="step-head"><span class="step-num">3</span><span>Chọn kiểu mã QR &amp; đối tượng tham dự</span></div>
+          <div class="grid2">
+            <div>
+              <div class="lbl">Kiểu mã QR</div>
+              <select id="fQrMode">
+                <option value="rotating">QR xoay chiếu màn hình (chống gửi ảnh qua Zalo)</option>
+                <option value="static">QR cố định in/dán (+ mã PIN 4 số đọc tại chỗ)</option>
+              </select>
+            </div>
+            <div id="rotSecBox">
+              <label for="fRotateSec">Chu kỳ đổi token (giây)</label>
+              <select id="fRotateSec">
+                <option value="30">30 giây</option>
+                <option value="45">45 giây</option>
+                <option value="60">60 giây</option>
+              </select>
+            </div>
+            <div id="pinBoxHost" hidden>
+              <label for="fPin">Mã PIN 4 số (đọc to tại chỗ, tuỳ chọn)</label>
+              <div class="inline-input">
+                <input type="text" id="fPin" maxlength="6" placeholder="Để trống nếu không dùng PIN">
+                <button type="button" class="btn sm" id="btnGenHostPin">Ngẫu nhiên</button>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="grid3">
-          <div>
-            <label for="fAccessMode">Đối tượng điểm danh</label>
-            <select id="fAccessMode">
-              <option value="open">Phiên mở (nhập Tên + Mã / Google)</option>
-              <option value="roster">Theo danh sách (Roster)</option>
-            </select>
+          <div class="grid3">
+            <div>
+              <label for="fAccessMode">Đối tượng điểm danh</label>
+              <select id="fAccessMode">
+                <option value="open">Phiên mở (nhập Tên + Mã / Google)</option>
+                <option value="roster">Theo danh sách (Roster)</option>
+              </select>
+            </div>
+            <div><label for="fStart">Giờ bắt đầu (tuỳ chọn)</label><input type="datetime-local" id="fStart"></div>
+            <div><label for="fEnd">Giờ kết thúc (tuỳ chọn, để tự gửi tổng kết)</label><input type="datetime-local" id="fEnd"></div>
           </div>
-          <div><label for="fStart">Bắt đầu (tuỳ chọn)</label><input type="datetime-local" id="fStart"></div>
-          <div><label for="fEnd">Kết thúc (tuỳ chọn)</label><input type="datetime-local" id="fEnd"></div>
-        </div>
 
-        <div id="rosterBox" hidden>
-          <label for="fRoster">Danh sách tham dự (mỗi dòng: <code>Email, MãNV/MSSV, Họ tên, Đơn vị</code>)</label>
-          <textarea id="fRoster" rows="4" placeholder="a@gmail.com, NV01, Nguyễn Văn A, Phòng A&#10;, NV02, Trần Thị B, Phòng B"></textarea>
-        </div>
-
-        <div class="row" style="justify-content:space-between">
-          <div class="row">
-            <label class="chk"><input type="checkbox" id="fEmailConfirm">Gửi email xác nhận cho người điểm danh</label>
-            <label class="chk"><input type="checkbox" id="fEmailSummary" checked>Tự gửi email tổng kết khi kết thúc</label>
+          <div class="row" style="gap:16px">
+            <label class="chk"><input type="checkbox" id="fTwoPhase">Điểm danh 2 lượt (Đầu giờ &amp; Cuối giờ — chống về sớm)</label>
           </div>
-          <span class="hint" id="quotaHint" style="margin:0"></span>
+
+          <div id="rosterBox" hidden>
+            <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="fRequireGoogle">Bắt buộc đăng nhập Google (chống điểm danh hộ bằng mã của người khác)</label>
+            <div class="grid2" style="margin-bottom:10px">
+              <div>
+                <label for="fGroupPick">Chọn nhanh danh sách lớp / đơn vị đã lưu</label>
+                <select id="fGroupPick"><option value="">— Tự nhập hoặc chọn nhóm —</option></select>
+              </div>
+              <div>
+                <label for="fRosterFile">Hoặc nhập từ file Excel (.xlsx / .csv)</label>
+                <input type="file" id="fRosterFile" accept=".xlsx,.xls,.csv">
+              </div>
+            </div>
+            <label for="fRoster">Danh sách tham dự (mỗi dòng: <code>Email, MãNV/MSSV, Họ tên, Đơn vị</code>)</label>
+            <textarea id="fRoster" rows="4" placeholder="a@gmail.com, NV01, Nguyễn Văn A, Phòng A&#10;, NV02, Trần Thị B, Phòng B"></textarea>
+          </div>
         </div>
 
-        <button type="button" class="btn p" id="btnCreateSession">Tạo phiên điểm danh</button>
+        <!-- Bước 4 -->
+        <div class="step-section">
+          <div class="step-head"><span class="step-num">4</span><span>Email tự động &amp; hoàn tất</span></div>
+          <div class="row" style="justify-content:space-between">
+            <div class="row">
+              <label class="chk"><input type="checkbox" id="fEmailConfirm">Gửi email xác nhận cho từng người (tốn quota)</label>
+              <label class="chk"><input type="checkbox" id="fEmailSummary" checked>Tự gửi email tổng kết cho chủ trì khi kết thúc</label>
+            </div>
+            <span class="hint" id="quotaHint" style="margin:0"></span>
+          </div>
+          <button type="button" class="btn p" id="btnCreateSession">Tạo phiên điểm danh</button>
+        </div>
       </div>
     </div>
 
@@ -187,9 +222,12 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
     <!-- TAB BÁO CÁO & DUYỆT -->
     <div class="card" id="tabReport" style="margin-top:16px" hidden>
       <div class="row" style="justify-content:space-between;margin-bottom:12px;flex-wrap:wrap">
-        <div>
-          <h2 style="margin:0;font-size:17px" id="repTitle">Báo cáo phiên</h2>
-          <p class="hint" id="repMeta" style="margin-top:3px">Chọn một phiên ở tab Danh sách phiên để xem báo cáo.</p>
+        <div class="row" style="gap:10px">
+          <button type="button" class="btn sm" id="btnBackToList">← Danh sách phiên</button>
+          <div>
+            <h2 style="margin:0;font-size:17px" id="repTitle">Báo cáo phiên</h2>
+            <p class="hint" id="repMeta" style="margin-top:3px">Chọn một phiên ở tab Danh sách phiên để xem báo cáo.</p>
+          </div>
         </div>
         <div class="row" id="repExportBtns" hidden>
           <button type="button" class="btn sm" id="expCsv">Xuất CSV</button>
@@ -209,7 +247,7 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
             <table>
               <thead>
                 <tr>
-                  <th>Thời gian</th><th>Họ tên / Email / Mã</th><th>Đơn vị</th>
+                  <th>Thời gian</th><th>Lượt</th><th>Họ tên / Email / Mã</th><th>Đơn vị</th>
                   <th>Khoảng cách</th><th>Trạng thái</th><th>Cảnh báo</th><th>Bản đồ</th><th>Duyệt tay</th>
                 </tr>
               </thead>
@@ -229,11 +267,86 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
         </div>
       </div>
     </div>
+
+    <!-- TAB DANH SÁCH LỚP / ĐƠN VỊ TÁI SỬ DỤNG -->
+    <div class="card" id="tabGroups" style="margin-top:16px" hidden>
+      <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <div>
+          <h2 style="margin:0;font-size:17px">Danh sách lớp / đơn vị dùng lại</h2>
+          <p class="hint" style="margin-top:3px">Lưu sẵn danh sách để chọn 1 chạm khi tạo buổi mới (không phải dán lại nhiều lần).</p>
+        </div>
+      </div>
+      <div class="panel" style="margin:0">
+        <div class="grid2">
+          <div>
+            <label for="gName">Tên lớp / chi bộ / đơn vị *</label>
+            <input type="text" id="gName" placeholder="VD: Chi bộ 1 hoặc Lớp K15A">
+          </div>
+          <div>
+            <label for="gFile">Nhập nhanh từ file Excel (.xlsx / .csv)</label>
+            <input type="file" id="gFile" accept=".xlsx,.xls,.csv">
+          </div>
+        </div>
+        <div>
+          <label for="gMembers">Thành viên (mỗi dòng: <code>Email, MãNV/MSSV, Họ tên, Đơn vị</code>)</label>
+          <textarea id="gMembers" rows="4" placeholder="a@gmail.com, NV01, Nguyễn Văn A, Phòng A"></textarea>
+        </div>
+        <div class="row">
+          <button type="button" class="btn p" id="btnSaveGroup">Lưu danh sách</button>
+          <button type="button" class="btn sm" id="btnClearGroup">Xóa form</button>
+        </div>
+        <div id="groupList" style="display:grid;gap:10px;margin-top:6px"></div>
+      </div>
+    </div>
+
+    <!-- TAB TỔNG HỢP NHIỀU BUỔI -->
+    <div class="card" id="tabAnalytics" style="margin-top:16px" hidden>
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0;font-size:17px">Tổng hợp chuyên cần nhiều buổi</h2>
+          <p class="hint" style="margin-top:3px">Thống kê trên toàn bộ các phiên bạn đã tạo.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn sm" id="btnRefreshAnalytics">Tải lại số liệu</button>
+          <button type="button" class="btn sm p" id="btnExportAnalyticsXlsx">Xuất Excel tổng hợp</button>
+        </div>
+      </div>
+      <div class="stats-grid" id="anaStats"></div>
+      <div style="display:grid;gap:16px;margin-top:14px">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:15px">Chuyên cần theo từng người</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Họ tên</th><th>Email / Mã</th><th>Đơn vị</th><th>Số buổi có mặt</th><th>Tỷ lệ</th><th>Tổng lượt quét</th></tr></thead>
+              <tbody id="anaPersonBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:15px">Thống kê theo từng buổi</h3>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Tên buổi</th><th>Địa điểm</th><th>Loại</th><th>Hợp lệ</th><th>Từ chối / Ngoài vùng</th></tr></thead>
+              <tbody id="anaSessionBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
+<nav class="mobile-nav" aria-label="Điều hướng di động">
+  <a data-nav="home" href="index.html">Trang chủ</a>
+  <a data-nav="host" href="host.html">Chủ trì</a>
+  <a data-nav="studio" href="qr-studio.html">QR Studio</a>
+  <a data-nav="checkin" href="checkin.html">Điểm danh</a>
+  <a data-nav="guide" href="guide.html">Hướng dẫn</a>
+</nav>
+
 <div id="toast" role="status"></div>
 <script src="js/config.js"></script>
+<script src="js/nav.js"></script>
 <script src="js/host.js"></script>
 </body>
 </html>

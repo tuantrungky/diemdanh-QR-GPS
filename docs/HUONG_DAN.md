@@ -69,18 +69,14 @@ Trong trình soạn thảo Apps Script:
 
 ---
 
-## Phần 3 — Đẩy code lên GitHub & bật GitHub Pages (5 phút)
+## Phần 3 — Đẩy code lên GitHub & bật GitHub Pages bằng GitHub Actions (giữ source sạch, không lộ `/exec`)
 
-### Bước 3.1. Gắn sẵn URL API & Client ID vào frontend (khuyên làm)
-Mở file [`web/js/config.js`](../web/js/config.js) và điền 2 giá trị bạn vừa tạo vào mục `DEFAULTS`:
-```js
-var DEFAULTS = {
-  apiUrl: 'https://script.google.com/macros/s/DÁN_URL_EXEC_CỦA_BẠN/exec',
-  googleClientId: 'DÁN_CLIENT_ID_CỦA_BẠN.apps.googleusercontent.com',
-  exceptionFormUrl: '' // Link Google Form giải trình (nếu có)
-};
-```
-*(Nếu chưa điền vào `config.js`, người dùng vẫn có thể nhập trực tiếp trên giao diện trang chủ hoặc trang Chủ trì, dữ liệu lưu trong `localStorage` của trình duyệt.)*
+### Bước 3.1. Thêm Secret `API_URL` trên GitHub (không ghi cứng vào code)
+1. Vào `https://github.com/tuantrungky/diemdanh-QR-GPS/settings/secrets/actions`.
+2. Bấm **New repository secret**:
+   - **Name**: `API_URL`
+   - **Secret**: dán URL `https://script.google.com/macros/s/.../exec` của bạn → bấm **Add secret**.
+*(Còn `GOOGLE_CLIENT_ID` và `EXCEPTION_FORM_URL` đã nằm trong Apps Script / Google Sheet, frontend tự động lấy qua API `getPublicConfig`.)*
 
 ### Bước 3.2. Đẩy mã nguồn từ máy lên `tuantrungky/diemdanh-QR-GPS`
 Mở PowerShell tại thư mục `d:\Temp\2026\Antigravity\diemdanhQRGPS` và chạy:
@@ -94,15 +90,17 @@ git push -u origin main
 ```
 *(Nếu trên GitHub repo đã có sẵn `README.md`, chạy `git pull origin main --rebase` trước khi `git push`.)*
 
-### Bước 3.3. Bật GitHub Pages
+### Bước 3.3. Bật GitHub Pages dùng GitHub Actions
 1. Vào `https://github.com/tuantrungky/diemdanh-QR-GPS/settings/pages`.
-2. Mục **Build and deployment → Source**: chọn **Deploy from a branch**.
-3. **Branch**: chọn **`main`** và thư mục **`/ (root)`** → bấm **Save**.
-4. Đợi 1–2 phút, truy cập:
-   - Trang chủ Hub: `https://tuantrungky.github.io/diemdanh-QR-GPS/` (tự chuyển vào `web/index.html`)
-   - Trang kiểm thử Spike: `https://tuantrungky.github.io/diemdanh-QR-GPS/web/spike.html`
+2. Mục **Build and deployment → Source**: chọn **GitHub Actions** (workflow `.github/workflows/pages.yml` có sẵn trong repo sẽ tự chạy test, bơm `API_URL` từ Secret vào bản build rồi phát hành).
+3. Đợi ~1 phút cho tab **Actions** báo xanh, truy cập:
+   - Trang chủ Hub: `https://tuantrungky.github.io/diemdanh-QR-GPS/`
    - Trang Chủ trì: `https://tuantrungky.github.io/diemdanh-QR-GPS/web/host.html`
    - QR Studio: `https://tuantrungky.github.io/diemdanh-QR-GPS/web/qr-studio.html`
+   - Hướng dẫn: `https://tuantrungky.github.io/diemdanh-QR-GPS/web/guide.html`
+
+> **Lưu ý khi nâng cấp từ bản cũ lên bản mới (có 2 lượt, Groups, Tổng hợp):**
+> Sau khi dán 4 file `.gs` mới vào Apps Script, hãy chạy lại hàm **`setupDatabase`** 1 lần (hàm tự động nối thêm cột mới & tạo sheet `Groups` mà **không làm mất dữ liệu cũ**), sau đó Deploy → **Phiên bản mới**.
 
 ---
 

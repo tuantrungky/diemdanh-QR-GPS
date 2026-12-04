@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Màn hình chiếu QR xoay — Điểm danh</title>
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -133,9 +134,13 @@ body {
 </head>
 <body>
 <header class="top">
-  <div class="title-box">
-    <h1 id="dispTitle">Điểm danh bằng mã QR</h1>
-    <p id="dispSub">Mã phiên: —</p>
+  <div class="title-box" style="display:flex;align-items:center;gap:12px">
+    <button type="button" class="btn" id="btnDispBack">← Quay lại</button>
+    <img src="assets/logo.svg" alt="" style="width:36px;height:36px;border-radius:8px;flex:none">
+    <div>
+      <h1 id="dispTitle">Điểm danh bằng mã QR</h1>
+      <p id="dispSub">Mã phiên: —</p>
+    </div>
   </div>
   <div class="badges">
     <span class="badge demo" id="modeBadge">Chế độ xem trước (chưa nối Apps Script)</span>
@@ -172,12 +177,35 @@ body {
   var $ = function (s) { return document.querySelector(s); };
 
   var params = new URLSearchParams(location.search);
+  var hashParams = new URLSearchParams(location.hash ? location.hash.slice(1) : '');
   var sessionId = params.get('s') || 'DEMO01';
   var title = params.get('title') || 'Điểm danh buổi học / cuộc họp';
   var loc = params.get('loc') || '';
   var rotateSec = Math.max(10, Math.min(300, Number(params.get('sec')) || 30));
-  var apiUrl = params.get('api') || '';
-  var displayKey = params.get('k') || '';
+  var apiUrl = hashParams.get('api') || params.get('api') || '';
+  var displayKey = hashParams.get('k') || params.get('k') || '';
+
+  // Xóa displayKey/api khỏi thanh địa chỉ để người nhìn máy chiếu không chụp được secret key
+  try {
+    if (location.hash || params.has('k') || params.has('api')) {
+      params.delete('k');
+      params.delete('api');
+      var clean = location.pathname + (params.toString() ? '?' + params.toString() : '');
+      history.replaceState(null, '', clean);
+    }
+  } catch (e) {}
+
+  $('#btnDispBack').onclick = function () {
+    if (window.opener && !window.opener.closed) {
+      window.close();
+      return;
+    }
+    if (history.length > 1 && document.referrer) {
+      history.back();
+    } else {
+      location.href = 'host.html';
+    }
+  };
   var baseUrl = params.get('base') || (function () {
     try {
       if (location.protocol === 'http:' || location.protocol === 'https:') {

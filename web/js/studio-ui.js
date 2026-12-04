@@ -476,6 +476,7 @@
   }
 
   function init() {
+    if (window.DiemDanhNav) window.DiemDanhNav.init('studio', 'index.html');
     applyQueryParams();
     initThemes();
     renderLogoGrid();

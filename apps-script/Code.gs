@@ -15,10 +15,10 @@ function doPost(e) {
         return json_({ ok: true, serverTime: Date.now() });
       case 'whoami':
         return json_({ ok: true, user: verifyIdToken_(req.idToken) });
-      case 'spikeCheckin':
-        return json_(spikeCheckin_(req));
 
       // Public / Attendee routes
+      case 'getPublicConfig':
+        return json_(getPublicConfig_());
       case 'getSessionPublic':
         return json_(getSessionPublic_(req));
       case 'submitCheckin':
@@ -39,6 +39,14 @@ function doPost(e) {
         return json_(reviewAttendance_(req));
       case 'triggerSummaryEmail':
         return json_(triggerSummaryEmail_(req));
+      case 'listMyGroups':
+        return json_(listMyGroups_(req));
+      case 'saveGroup':
+        return json_(saveGroup_(req));
+      case 'deleteGroup':
+        return json_(deleteGroup_(req));
+      case 'getAnalytics':
+        return json_(getAnalytics_(req));
 
       default:
         return json_({ ok: false, error: 'UNKNOWN_ACTION' });
@@ -90,10 +98,14 @@ function assertOwnsSession_(host, session) {
   }
 }
 
-function spikeCheckin_(req) {
-  var session = { lat: Number(req.targetLat), lng: Number(req.targetLng), radius: 0, hostAccuracy: 10 };
-  var r = evalLocation_(session, Number(req.lat), Number(req.lng), Number(req.accuracy));
-  return { ok: true, result: r };
+function getPublicConfig_() {
+  var cfg = getConfigMap_();
+  var cid = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID') || '';
+  return {
+    ok: true,
+    googleClientId: String(cid).trim(),
+    exceptionFormUrl: String(cfg.EXCEPTION_FORM_URL || '').trim()
+  };
 }
 
 function getSessionPublic_(req) {
@@ -105,13 +117,14 @@ function getSessionPublic_(req) {
       sessionId: s.SessionId,
       title: s.Title,
       locationName: s.LocationName,
-      lat: Number(s.Lat),
-      lng: Number(s.Lng),
       effectiveRadius: effectiveRadius_(s.HostAccuracy, s.Radius_m),
       qrMode: s.QrMode || 'static',
       rotateSec: Number(s.RotateSec) || 30,
       accessMode: s.AccessMode || 'open',
       requirePin: !!String(s.PinHash || '').trim(),
+      requireGoogle: toBool_(s.RequireGoogle),
+      twoPhase: toBool_(s.TwoPhase),
+      currentPhase: String(s.CurrentPhase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN',
       startTime: s.StartTime || '',
       endTime: s.EndTime || '',
       active: toBool_(s.Active),
@@ -142,16 +155,27 @@ function submitCheckin_(req) {
 
     var pinHash = String(s.PinHash || '').trim();
     if (qrMode === 'static' && pinHash) {
+      var pinCache = CacheService.getScriptCache();
+      var pinKey = 'PIN_FAIL|' + s.SessionId + '|' + String(req.deviceHash || 'anon');
+      var failCount = Number(pinCache.get(pinKey) || 0);
+      if (failCount >= 5) return { ok: false, error: 'PIN_LOCKED' };
+
       var pinInput = String(req.pin || '').trim();
       if (!pinInput) return { ok: false, error: 'PIN_REQUIRED' };
       if (sha256Hex_(s.SessionId + '|' + pinInput) !== pinHash) {
+        pinCache.put(pinKey, String(failCount + 1), 600);
         return { ok: false, error: 'PIN_INVALID' };
       }
+      pinCache.remove(pinKey);
     }
 
     var authUser = null;
     if (req.idToken) {
       authUser = verifyIdToken_(req.idToken);
+    }
+    var reqGoogle = toBool_(s.RequireGoogle);
+    if (reqGoogle && !authUser) {
+      return { ok: false, error: 'GOOGLE_LOGIN_REQUIRED' };
     }
 
     var email = authUser ? authUser.email : '';
@@ -165,7 +189,7 @@ function submitCheckin_(req) {
     });
 
     if (accessMode === 'roster') {
-      var matched = checkRosterMatch_(roster, email, userCode);
+      var matched = reqGoogle ? checkRosterMatch_(roster, email, '') : checkRosterMatch_(roster, email, userCode);
       if (!matched) return { ok: false, error: 'NOT_IN_ROSTER' };
       if (!fullName) fullName = String(matched.FullName || '').trim();
       if (!userCode) userCode = String(matched.UserCode || '').trim();
@@ -177,6 +201,9 @@ function submitCheckin_(req) {
       }
     }
 
+    var twoPhase = toBool_(s.TwoPhase);
+    var phase = twoPhase ? (String(s.CurrentPhase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN') : 'IN';
+
     var sessionAtt = readObjects_('Attendance').filter(function (a) {
       return String(a.SessionId) === String(s.SessionId);
     });
@@ -185,6 +212,8 @@ function submitCheckin_(req) {
       var a = sessionAtt[i];
       var st = String(a.Status || '').toUpperCase();
       if (st !== 'VALID' && st !== 'BORDERLINE' && st !== 'APPROVED') continue;
+      var aPhase = String(a.Phase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+      if (aPhase !== phase) continue;
       var sameEmail = email && String(a.Email || '').toLowerCase() === email;
       var sameCode = userCode && String(a.UserCode || '').toLowerCase() === userCode.toLowerCase();
       if (sameEmail || sameCode) {
@@ -192,7 +221,8 @@ function submitCheckin_(req) {
           ok: false,
           error: 'ALREADY_CHECKED_IN',
           existingStatus: st,
-          existingTime: a.Timestamp
+          existingTime: a.Timestamp,
+          phase: phase
         };
       }
     }
@@ -242,7 +272,8 @@ function submitCheckin_(req) {
       DeviceHash: deviceHash,
       UserAgent: String(req.userAgent || '').slice(0, 140),
       ReviewedBy: '',
-      Note: ''
+      Note: '',
+      Phase: phase
     };
     appendObject_('Attendance', record);
 
@@ -254,6 +285,8 @@ function submitCheckin_(req) {
     return {
       ok: true,
       status: geo.status,
+      phase: phase,
+      twoPhase: twoPhase,
       distance: geo.distance,
       effectiveRadius: geo.effective,
       accuracy: Math.round(accuracy),
@@ -292,6 +325,9 @@ function listMySessions_(req) {
       active: toBool_(s.Active),
       emailConfirm: toBool_(s.EmailConfirm),
       emailSummary: toBool_(s.EmailSummary),
+      requireGoogle: toBool_(s.RequireGoogle),
+      twoPhase: toBool_(s.TwoPhase),
+      currentPhase: String(s.CurrentPhase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN',
       createdAt: s.CreatedAt || '',
       displayKey: displayKeyForSession_(s.SessionId)
     };
@@ -342,7 +378,10 @@ function createSession_(req) {
     Active: true,
     EmailConfirm: !!req.emailConfirm,
     EmailSummary: !!req.emailSummary,
-    CreatedAt: new Date().toISOString()
+    CreatedAt: new Date().toISOString(),
+    RequireGoogle: !!(accessMode === 'roster' && req.requireGoogle),
+    TwoPhase: !!req.twoPhase,
+    CurrentPhase: 'IN'
   };
   appendObject_('Sessions', row);
 
@@ -379,9 +418,17 @@ function updateSession_(req) {
   if (req.endTime !== undefined) patch.EndTime = String(req.endTime || '').trim();
   if (req.emailConfirm !== undefined) patch.EmailConfirm = !!req.emailConfirm;
   if (req.emailSummary !== undefined) patch.EmailSummary = !!req.emailSummary;
+  if (req.currentPhase !== undefined) {
+    patch.CurrentPhase = String(req.currentPhase).toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+  }
 
   updateRowByIndex_('Sessions', s._row, patch);
-  return { ok: true, sessionId: s.SessionId, radius: patch.Radius_m || Number(s.Radius_m) };
+  return {
+    ok: true,
+    sessionId: s.SessionId,
+    radius: patch.Radius_m || Number(s.Radius_m),
+    currentPhase: patch.CurrentPhase || s.CurrentPhase || 'IN'
+  };
 }
 
 function getRotatingToken_(req) {
@@ -420,7 +467,7 @@ function getSessionReport_(req) {
   var roster = readObjects_('Roster').filter(function (r) {
     return String(r.SessionId) === String(s.SessionId);
   });
-  var summary = summarizeAttendance_(att, roster);
+  var summary = summarizeAttendance_(att, roster, toBool_(s.TwoPhase));
 
   return {
     ok: true,
@@ -437,7 +484,10 @@ function getSessionReport_(req) {
       startTime: s.StartTime || '',
       endTime: s.EndTime || '',
       emailConfirm: toBool_(s.EmailConfirm),
-      emailSummary: toBool_(s.EmailSummary)
+      emailSummary: toBool_(s.EmailSummary),
+      requireGoogle: toBool_(s.RequireGoogle),
+      twoPhase: toBool_(s.TwoPhase),
+      currentPhase: String(s.CurrentPhase || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN'
     },
     summary: summary,
     attendance: att,
@@ -481,4 +531,98 @@ function triggerSummaryEmail_(req) {
   assertOwnsSession_(host, s);
   var res = sendHostSummary_(s);
   return { ok: res.sent, result: res };
+}
+
+function listMyGroups_(req) {
+  var host = requireHost_(req);
+  var rows = readObjects_('Groups').filter(function (g) {
+    return host.role === 'admin' || String(g.HostEmail || '').toLowerCase() === host.email;
+  });
+  var groups = rows.map(function (g) {
+    var members = [];
+    try { members = JSON.parse(g.MembersJson || '[]'); } catch (e) {}
+    return {
+      groupId: g.GroupId,
+      groupName: g.GroupName,
+      members: Array.isArray(members) ? members : [],
+      updatedAt: g.UpdatedAt || ''
+    };
+  });
+  return { ok: true, groups: groups };
+}
+
+function saveGroup_(req) {
+  var host = requireHost_(req);
+  var name = String(req.groupName || '').trim();
+  if (!name) throw new Error('MISSING_GROUP_NAME');
+  var members = Array.isArray(req.members) ? req.members : [];
+  var cleanMembers = members.filter(function (m) {
+    return m && (m.email || m.userCode);
+  }).map(function (m) {
+    return {
+      email: String(m.email || '').trim().toLowerCase(),
+      userCode: String(m.userCode || '').trim(),
+      fullName: String(m.fullName || '').trim(),
+      unit: String(m.unit || '').trim()
+    };
+  });
+
+  var gid = String(req.groupId || '').trim();
+  var nowIso = new Date().toISOString();
+  if (gid) {
+    var rows = readObjects_('Groups');
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].GroupId) === gid) {
+        if (host.role !== 'admin' && String(rows[i].HostEmail || '').toLowerCase() !== host.email) {
+          throw new Error('FORBIDDEN_GROUP');
+        }
+        updateRowByIndex_('Groups', rows[i]._row, {
+          GroupName: name,
+          MembersJson: JSON.stringify(cleanMembers),
+          UpdatedAt: nowIso
+        });
+        return { ok: true, groupId: gid, count: cleanMembers.length };
+      }
+    }
+  }
+
+  gid = 'G_' + generateSessionId_(6);
+  appendObject_('Groups', {
+    GroupId: gid,
+    HostEmail: host.email,
+    GroupName: name,
+    MembersJson: JSON.stringify(cleanMembers),
+    UpdatedAt: nowIso
+  });
+  return { ok: true, groupId: gid, count: cleanMembers.length };
+}
+
+function deleteGroup_(req) {
+  var host = requireHost_(req);
+  var gid = String(req.groupId || '').trim();
+  if (!gid) throw new Error('MISSING_GROUP_ID');
+  var rows = readObjects_('Groups');
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i].GroupId) === gid) {
+      if (host.role !== 'admin' && String(rows[i].HostEmail || '').toLowerCase() !== host.email) {
+        throw new Error('FORBIDDEN_GROUP');
+      }
+      getSheet_('Groups').deleteRow(rows[i]._row);
+      return { ok: true, groupId: gid };
+    }
+  }
+  throw new Error('GROUP_NOT_FOUND');
+}
+
+function getAnalytics_(req) {
+  var host = requireHost_(req);
+  var sessions = readObjects_('Sessions').filter(function (s) {
+    return host.role === 'admin' || String(s.HostEmail || '').toLowerCase() === host.email;
+  });
+  var sidSet = {};
+  for (var i = 0; i < sessions.length; i++) sidSet[String(sessions[i].SessionId)] = true;
+  var att = readObjects_('Attendance').filter(function (a) {
+    return !!sidSet[String(a.SessionId)];
+  });
+  return { ok: true, analytics: buildAnalytics_(sessions, att) };
 }

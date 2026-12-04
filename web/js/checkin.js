@@ -5,6 +5,8 @@
   var $ = function (s) { return document.querySelector(s); };
   var params = new URLSearchParams(location.search);
 
+  if (window.DiemDanhNav) window.DiemDanhNav.init('checkin', 'index.html');
+
   var state = {
     sessionId: params.get('s') || '',
     token: params.get('t') || '',
@@ -13,7 +15,7 @@
     googleUser: null,
     map: null,
     userMarker: null,
-    circle: null
+    accCircle: null
   };
 
   function toast(m) {
@@ -89,38 +91,42 @@
     }, 200);
   }
 
-  function renderMap(s) {
+  function showUserLocationOnMap(lat, lng, accuracy) {
     if (typeof L === 'undefined') return;
+    $('#mapWrap').hidden = false;
     if (!state.map) {
-      state.map = L.map('map').setView([s.lat, s.lng], 17);
+      state.map = L.map('map').setView([lat, lng], 17);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '© OpenStreetMap'
       }).addTo(state.map);
     } else {
-      state.map.setView([s.lat, s.lng], 17);
+      state.map.setView([lat, lng], 17);
     }
-    if (state.circle) state.circle.remove();
-    L.marker([s.lat, s.lng]).addTo(state.map).bindPopup(s.locationName || s.title);
-    state.circle = L.circle([s.lat, s.lng], {
-      radius: s.effectiveRadius,
-      color: '#c8202f',
-      fillColor: '#c8202f',
+    if (state.userMarker) state.userMarker.remove();
+    if (state.accCircle) state.accCircle.remove();
+    state.userMarker = L.circleMarker([lat, lng], {
+      radius: 8, color: '#0f766e', fillColor: '#14b8a6', fillOpacity: 0.95
+    }).addTo(state.map).bindPopup('Vị trí của bạn (±' + Math.round(accuracy) + 'm)').openPopup();
+    state.accCircle = L.circle([lat, lng], {
+      radius: Math.max(10, accuracy),
+      color: '#0f766e',
+      fillColor: '#14b8a6',
       fillOpacity: 0.14
     }).addTo(state.map);
     setTimeout(function () { state.map.invalidateSize(); }, 150);
   }
 
   function loadSession(sid) {
-    if (!sid) {
-      $('#setupCard').hidden = false;
-      return;
-    }
     var cfg = C.getConfig();
     if (!cfg.apiUrl) {
       $('#setupCard').hidden = false;
       $('#apiMissingBox').hidden = false;
-      $('#manualSid').value = sid;
+      $('#manualSid').value = sid || '';
+      return;
+    }
+    if (!sid) {
+      $('#setupCard').hidden = false;
       return;
     }
 
@@ -133,23 +139,36 @@
       var s = res.session;
       state.session = s;
       state.sessionId = s.sessionId;
+      $('#setupCard').hidden = true;
       $('#sessionCard').hidden = false;
       $('#formCard').hidden = false;
       $('#sTitle').textContent = s.title;
       $('#sMeta').textContent =
         (s.locationName ? 'Địa điểm: ' + s.locationName + ' · ' : '') +
-        'Bán kính: ' + s.effectiveRadius + 'm · ' +
+        'Phạm vi cho phép: ' + s.effectiveRadius + 'm · ' +
         (s.accessMode === 'roster' ? 'Theo danh sách' : 'Phiên mở') +
         (s.qrMode === 'rotating' ? ' · QR xoay' : ' · QR cố định');
 
       $('#pinBox').hidden = !s.requirePin;
+      var phaseBadge = $('#phaseBadge');
+      if (s.twoPhase) {
+        phaseBadge.hidden = false;
+        phaseBadge.textContent = s.currentPhase === 'OUT' ? 'Đang mở: Lượt RA (Cuối giờ)' : 'Đang mở: Lượt VÀO (Đầu giờ)';
+      } else {
+        phaseBadge.hidden = true;
+      }
+
+      if (s.requireGoogle) {
+        $('#gisBox').hidden = false;
+        $('#gisLabel').textContent = 'Bắt buộc đăng nhập Google (phiên này chống điểm danh hộ) *';
+      }
+
       $('#reqName').textContent = s.accessMode === 'roster' ? '(tự điền nếu khớp)' : '*';
-      $('#reqCode').textContent = s.accessMode === 'roster' ? '(hoặc đăng nhập Google)' : '*';
+      $('#reqCode').textContent = s.accessMode === 'roster' ? (s.requireGoogle ? '(không cần nếu đã đăng nhập Google)' : '(hoặc đăng nhập Google)') : '*';
 
       if (!s.active) {
         showResult('warn', 'Phiên đã đóng', 'Chủ trì đã đóng phiên điểm danh này.');
       }
-      renderMap(s);
     }).catch(function (e) {
       $('#setupCard').hidden = false;
       showResult('fail', 'Lỗi kết nối máy chủ', e.message, { retry: true });
@@ -202,15 +221,20 @@
       case 'TOKEN_EXPIRED': return 'Mã QR xoay đã hết hạn. Vui lòng quét lại mã mới nhất trên màn hình chiếu.';
       case 'PIN_REQUIRED': return 'Phiên này yêu cầu nhập mã PIN 4 số do chủ trì cung cấp.';
       case 'PIN_INVALID': return 'Mã PIN không đúng. Vui lòng kiểm tra lại.';
+      case 'PIN_LOCKED': return 'Bạn đã nhập sai mã PIN quá 5 lần. Vui lòng chờ 10 phút hoặc liên hệ chủ trì.';
+      case 'GOOGLE_LOGIN_REQUIRED': return 'Phiên này bắt buộc đăng nhập Google ở Bước 1 để chống điểm danh hộ.';
       case 'NOT_IN_ROSTER': return 'Email hoặc Mã của bạn không nằm trong danh sách lớp/cuộc họp này.';
       case 'IDENTITY_REQUIRED': return 'Vui lòng nhập Họ tên và (Mã NV/MSSV hoặc đăng nhập Google).';
-      case 'ALREADY_CHECKED_IN': return 'Bạn đã điểm danh phiên này rồi (' + (res.existingStatus || '') + ' lúc ' + (res.existingTime || '') + ').';
+      case 'ALREADY_CHECKED_IN': return 'Bạn đã điểm danh ' + (res.phase === 'OUT' ? 'lượt RA ' : 'lượt VÀO ') + 'của phiên này rồi (' + (res.existingStatus || '') + ' lúc ' + (res.existingTime || '') + ').';
       default: return 'Lỗi: ' + code;
     }
   }
 
   function doCheckin() {
     if (!state.session) return;
+    if (state.session.requireGoogle && !state.idToken) {
+      return toast('Phiên này bắt buộc đăng nhập Google ở Bước 1.');
+    }
     if (!$('#chkConsent').checked) {
       return toast('Vui lòng tick đồng ý cung cấp toạ độ GPS trước khi điểm danh.');
     }
@@ -226,12 +250,7 @@
 
     collectBestGps(4000).then(function (coords) {
       $('#gpsProgress').textContent = 'Đang gửi dữ liệu điểm danh…';
-      if (state.map && typeof L !== 'undefined') {
-        if (state.userMarker) state.userMarker.remove();
-        state.userMarker = L.circleMarker([coords.latitude, coords.longitude], {
-          radius: 8, color: '#0f766e', fillColor: '#14b8a6', fillOpacity: 0.9
-        }).addTo(state.map).bindPopup('Vị trí của bạn (±' + Math.round(coords.accuracy) + 'm)').openPopup();
-      }
+      showUserLocationOnMap(coords.latitude, coords.longitude, coords.accuracy);
 
       return C.callApi({
         action: 'submitCheckin',
@@ -259,7 +278,8 @@
         return;
       }
 
-      var detail = 'Người điểm danh: ' + res.fullName + ' · Thời gian: ' + res.timestamp +
+      var detail = (res.twoPhase ? ('[Lượt ' + (res.phase === 'OUT' ? 'RA' : 'VÀO') + '] ') : '') +
+        'Người điểm danh: ' + res.fullName + ' · Thời gian: ' + res.timestamp +
         ' · Khoảng cách: ' + res.distance + 'm (bán kính ' + res.effectiveRadius + 'm, sai số GPS ±' + res.accuracy + 'm).';
       if (res.status === 'VALID') {
         showResult('ok', 'Điểm danh thành công!', detail + (res.mailSent ? ' Đã gửi email xác nhận.' : ''));
@@ -289,6 +309,8 @@
   };
 
   initInAppWarning();
-  initGoogleSignIn();
-  loadSession(state.sessionId);
+  C.loadRemoteConfig().then(function () {
+    initGoogleSignIn();
+    loadSession(state.sessionId);
+  });
 })();

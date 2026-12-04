@@ -19,8 +19,9 @@ function createMockQrFactory(moduleCount = 29) {
   return factory;
 }
 
-// 1. Presets sanity check (all 8 original icons preserved)
-assert.strictEqual(Presets.ICON_PRESETS.length, 8);
+// 1. Presets sanity check (all 8 original icons preserved + brand logo)
+assert.ok(Presets.ICON_PRESETS.length >= 8);
+assert.ok(Presets.PRESET_MAP['diem-danh']);
 assert.ok(Presets.PRESET_MAP['dang-uy']);
 assert.ok(Presets.PRESET_MAP['mat-tran-to-quoc']);
 assert.ok(Presets.PRESET_MAP['chi-hoi-phu-nu']);

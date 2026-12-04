@@ -4,6 +4,17 @@
   var ICON_PRESETS = [
     // === NHÓM 1: TỔ CHỨC / ĐOÀN THỂ ===
     {
+      id: 'diem-danh',
+      group: 'org',
+      name: 'Điểm danh GPS',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">' +
+        '<rect x="4" y="4" width="120" height="120" rx="60" fill="#c8202f"/>' +
+        '<rect x="20" y="20" width="88" height="88" rx="18" fill="#ffffff"/>' +
+        '<path d="M64 30c-16.5 0-30 13.3-30 29.7 0 19.8 23.5 41.2 27.3 44.5a4 4 0 0 0 5.4 0C70.5 100.9 94 79.5 94 59.7 94 43.3 80.5 30 64 30z" fill="#0f766e"/>' +
+        '<path d="M52 59l8 8 16-16" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>'
+    },
+    {
       id: 'dang-uy',
       group: 'org',
       name: 'Đảng ủy',

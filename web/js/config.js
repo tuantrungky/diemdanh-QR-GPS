@@ -2,44 +2,50 @@
   'use strict';
 
   /**
-   * Cấu hình mặc định cho toàn bộ frontend (GitHub Pages: https://tuantrungky.github.io/diemdanh-QR-GPS/).
-   * Sau khi deploy Apps Script và tạo OAuth Client ID, bạn có thể dán trực tiếp vào DEFAULTS bên dưới
-   * hoặc nhập trên giao diện web (sẽ lưu vào localStorage của trình duyệt).
+   * Cấu hình mặc định.
+   * Khi triển khai bằng GitHub Actions, API_URL được tự động bơm từ GitHub Secrets vào lúc build
+   * nên file nguồn trên GitHub vẫn sạch hoàn toàn.
+   * googleClientId và exceptionFormUrl sẽ được tự động tải từ Apps Script qua getPublicConfig.
    */
   var DEFAULTS = {
-    apiUrl: '',            // VD: 'https://script.google.com/macros/s/AKfycb.../exec'
-    googleClientId: '',    // VD: '1234567890-abc.apps.googleusercontent.com'
-    exceptionFormUrl: ''   // Link Google Form giải trình (tuỳ chọn)
+    apiUrl: '',
+    googleClientId: '',
+    exceptionFormUrl: ''
   };
 
   var CFG_KEY = 'diemdanh_qr_gps_config_v1';
+  var REMOTE_KEY = 'diemdanh_remote_cfg_v1';
   var DEV_KEY = 'diemdanh_device_hash_v1';
 
-  function getConfig() {
-    var saved = {};
+  function readJsonStorage(storage, key) {
     try {
-      saved = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {};
+      return JSON.parse(storage.getItem(key) || '{}') || {};
     } catch (e) {
-      saved = {};
+      return {};
     }
+  }
+
+  function getConfig() {
+    var saved = typeof localStorage !== 'undefined' ? readJsonStorage(localStorage, CFG_KEY) : {};
+    var remote = typeof sessionStorage !== 'undefined' ? readJsonStorage(sessionStorage, REMOTE_KEY) : {};
     return {
       apiUrl: (saved.apiUrl || DEFAULTS.apiUrl || '').trim(),
-      googleClientId: (saved.googleClientId || DEFAULTS.googleClientId || '').trim(),
-      exceptionFormUrl: (saved.exceptionFormUrl || DEFAULTS.exceptionFormUrl || '').trim()
+      googleClientId: (saved.googleClientId || remote.googleClientId || DEFAULTS.googleClientId || '').trim(),
+      exceptionFormUrl: (saved.exceptionFormUrl || remote.exceptionFormUrl || DEFAULTS.exceptionFormUrl || '').trim()
     };
   }
 
   function saveConfig(patch) {
-    var cur = getConfig();
+    var cur = typeof localStorage !== 'undefined' ? readJsonStorage(localStorage, CFG_KEY) : {};
     var next = {
-      apiUrl: patch.apiUrl !== undefined ? String(patch.apiUrl).trim() : cur.apiUrl,
-      googleClientId: patch.googleClientId !== undefined ? String(patch.googleClientId).trim() : cur.googleClientId,
-      exceptionFormUrl: patch.exceptionFormUrl !== undefined ? String(patch.exceptionFormUrl).trim() : cur.exceptionFormUrl
+      apiUrl: patch.apiUrl !== undefined ? String(patch.apiUrl).trim() : (cur.apiUrl || ''),
+      googleClientId: patch.googleClientId !== undefined ? String(patch.googleClientId).trim() : (cur.googleClientId || ''),
+      exceptionFormUrl: patch.exceptionFormUrl !== undefined ? String(patch.exceptionFormUrl).trim() : (cur.exceptionFormUrl || '')
     };
     try {
       localStorage.setItem(CFG_KEY, JSON.stringify(next));
     } catch (e) { /* ignore */ }
-    return next;
+    return getConfig();
   }
 
   function callApi(payload, customApiUrl) {
@@ -54,6 +60,26 @@
     }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
+    });
+  }
+
+  function loadRemoteConfig() {
+    var cfg = getConfig();
+    if (!cfg.apiUrl) return Promise.resolve(cfg);
+    if (cfg.googleClientId) return Promise.resolve(cfg);
+
+    return callApi({ action: 'getPublicConfig' }, cfg.apiUrl).then(function (res) {
+      if (res && res.ok) {
+        try {
+          sessionStorage.setItem(REMOTE_KEY, JSON.stringify({
+            googleClientId: res.googleClientId || '',
+            exceptionFormUrl: res.exceptionFormUrl || ''
+          }));
+        } catch (e) { /* ignore */ }
+      }
+      return getConfig();
+    }).catch(function () {
+      return getConfig();
     });
   }
 
@@ -92,6 +118,7 @@
     getConfig: getConfig,
     saveConfig: saveConfig,
     callApi: callApi,
+    loadRemoteConfig: loadRemoteConfig,
     getDeviceHash: getDeviceHash,
     detectInAppBrowser: detectInAppBrowser
   };

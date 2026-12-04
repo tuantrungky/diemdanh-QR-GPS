@@ -1,0 +1,32 @@
+(function (root) {
+  'use strict';
+
+  function init(activeKey, fallbackBackUrl) {
+    var links = document.querySelectorAll('[data-nav]');
+    for (var i = 0; i < links.length; i++) {
+      var el = links[i];
+      el.classList.toggle('on', el.getAttribute('data-nav') === activeKey);
+    }
+
+    var backBtns = document.querySelectorAll('.btn-back');
+    for (var j = 0; j < backBtns.length; j++) {
+      backBtns[j].addEventListener('click', function (e) {
+        e.preventDefault();
+        var ref = document.referrer || '';
+        var sameOrigin = false;
+        try {
+          sameOrigin = ref && (new URL(ref).origin === location.origin) && (new URL(ref).href !== location.href);
+        } catch (err) {
+          sameOrigin = false;
+        }
+        if (sameOrigin && window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.location.href = fallbackBackUrl || 'index.html';
+        }
+      });
+    }
+  }
+
+  root.DiemDanhNav = { init: init };
+})(typeof window !== 'undefined' ? window : globalThis);

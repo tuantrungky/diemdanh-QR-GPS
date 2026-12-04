@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Điểm danh vị trí — QR + GPS</title>
+<meta name="theme-color" content="#c8202f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,8 +15,8 @@
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-.ck-wrap { max-width: 620px; margin: 0 auto; padding: 16px 14px 44px; display: grid; gap: 16px; }
-#map { width: 100%; height: 220px; border-radius: 12px; border: 1px solid var(--line); z-index: 1; }
+.ck-wrap { max-width: 640px; margin: 0 auto; padding: 16px 14px 44px; display: grid; gap: 14px; }
+#map { width: 100%; height: 210px; border-radius: 12px; border: 1px solid var(--line); z-index: 1; }
 .res-box { border-radius: 12px; padding: 14px; border: 1px solid var(--line); display: grid; gap: 6px; }
 .res-box.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(15, 118, 110, 0.35); }
 .res-box.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(180, 83, 9, 0.35); }
@@ -25,14 +28,19 @@
 <header>
   <div class="wrap">
     <div class="brand">
-      <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h10v10H3zm3 3v4h4V6zM19 3h10v10H19zm3 3v4h4V6zM3 19h10v10H3zm3 3v4h4v-4zM19 19h4v4h-4zm6 0h4v4h-4zm-3 3h4v4h-4zm-3 3h4v4h-4zm9 0h1v4h-4v-2h3z"/></svg>
+      <button type="button" class="btn-back" aria-label="Quay lại">← Quay lại</button>
+      <img class="brand-logo" src="assets/logo.svg" alt="Logo Điểm danh QR-GPS">
       <div>
         <h1>Điểm danh vị trí</h1>
         <p>Xác nhận có mặt bằng mã QR và toạ độ GPS</p>
       </div>
     </div>
-    <nav class="hdr-nav">
-      <a class="btn sm" href="index.html">Trang chủ</a>
+    <nav class="top-nav" aria-label="Điều hướng chính">
+      <a class="nav-link" data-nav="home" href="index.html">Trang chủ</a>
+      <a class="nav-link" data-nav="host" href="host.html">Chủ trì</a>
+      <a class="nav-link" data-nav="studio" href="qr-studio.html">QR Studio</a>
+      <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
+      <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
     </nav>
   </div>
 </header>
@@ -45,21 +53,29 @@
     <button type="button" class="btn sm" id="btnCopyUrl">Sao chép liên kết trang này</button>
   </div>
 
-  <!-- Nhập thủ công nếu chưa có ?s= hoặc chưa cấu hình API -->
+  <!-- Khi thiếu mã phiên hoặc thiếu link /exec -->
   <div class="card" id="setupCard" hidden>
     <div class="panel" style="margin:0">
       <div id="apiMissingBox" hidden>
-        <label for="manualApi">Chưa có URL Apps Script (…/exec)</label>
-        <div class="inline-input">
-          <input type="url" id="manualApi" placeholder="https://script.google.com/macros/s/.../exec">
-          <button type="button" class="btn sm p" id="btnSaveApi">Lưu</button>
+        <div class="notice">
+          Hệ thống chưa được Quản trị viên điền sẵn link kết nối mặc định trong <code>web/js/config.js</code>, nên điện thoại chưa biết gửi dữ liệu tới Google Sheet nào.
         </div>
+        <details class="adv-box" style="margin-top:10px" open>
+          <summary>Cấu hình nhanh (dành cho Quản trị viên)</summary>
+          <div style="margin-top:10px;display:grid;gap:8px">
+            <label for="manualApi">Dán URL Web App Apps Script (…/exec)</label>
+            <div class="inline-input">
+              <input type="url" id="manualApi" placeholder="https://script.google.com/macros/s/.../exec">
+              <button type="button" class="btn sm p" id="btnSaveApi">Lưu</button>
+            </div>
+          </div>
+        </details>
       </div>
       <div>
-        <label for="manualSid">Nhập mã phiên (nếu không quét trực tiếp từ QR)</label>
+        <label for="manualSid">Nhập mã phiên (nếu bạn mở trực tiếp không qua quét QR)</label>
         <div class="inline-input">
           <input type="text" id="manualSid" placeholder="VD: Ab3X9k">
-          <button type="button" class="btn sm" id="btnLoadSid">Tải phiên</button>
+          <button type="button" class="btn sm p" id="btnLoadSid">Mở phiên</button>
         </div>
       </div>
     </div>
@@ -67,51 +83,62 @@
 
   <!-- Thông tin phiên -->
   <div class="card" id="sessionCard" hidden>
-    <div style="display:grid;gap:6px;margin-bottom:12px">
-      <h2 id="sTitle" style="margin:0;font-size:19px">—</h2>
+    <div style="display:grid;gap:6px">
+      <div class="row" style="justify-content:space-between">
+        <h2 id="sTitle" style="margin:0;font-size:19px">—</h2>
+        <span class="step-pill" id="phaseBadge" hidden></span>
+      </div>
       <p id="sMeta" class="hint" style="margin:0"></p>
     </div>
-    <div id="map"></div>
-    <p class="hint" id="gpsHint">Vòng tròn trên bản đồ là vùng hợp lệ. Bật GPS / "Vị trí chính xác" trước khi bấm điểm danh.</p>
+    <div id="mapWrap" style="margin-top:12px" hidden>
+      <div id="map"></div>
+      <p class="hint" id="gpsHint">Bản đồ hiển thị vị trí GPS hiện tại của điện thoại bạn để kiểm tra độ chính xác.</p>
+    </div>
   </div>
 
-  <!-- Form xác nhận -->
+  <!-- Form xác nhận theo 3 bước rõ ràng -->
   <div class="card" id="formCard" hidden>
     <div class="panel" style="margin:0">
-      <div id="gisBox" hidden>
-        <div class="lbl">Đăng nhập Google (khuyên dùng để xác thực email)</div>
-        <div id="gSignInBtn"></div>
-        <p class="hint" id="gisUserInfo"></p>
-      </div>
-
-      <div class="grid2">
-        <div>
-          <label for="inpName">Họ và tên <span id="reqName">*</span></label>
-          <input type="text" id="inpName" placeholder="Nguyễn Văn A">
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">1</span><span>Xác nhận danh tính của bạn</span></div>
+        <div id="gisBox" hidden>
+          <div class="lbl" id="gisLabel">Đăng nhập Google (khuyên dùng để tự điền &amp; xác thực email)</div>
+          <div id="gSignInBtn"></div>
+          <p class="hint" id="gisUserInfo"></p>
+        </div>
+        <div class="grid2">
+          <div>
+            <label for="inpName">Họ và tên <span id="reqName">*</span></label>
+            <input type="text" id="inpName" placeholder="Nguyễn Văn A">
+          </div>
+          <div>
+            <label for="inpCode">Mã NV / MSSV / SĐT <span id="reqCode">*</span></label>
+            <input type="text" id="inpCode" placeholder="VD: NV012 hoặc 20210001">
+          </div>
         </div>
         <div>
-          <label for="inpCode">Mã NV / MSSV / SĐT <span id="reqCode">*</span></label>
-          <input type="text" id="inpCode" placeholder="VD: NV012 hoặc 20210001">
+          <label for="inpUnit">Đơn vị / Lớp (tuỳ chọn)</label>
+          <input type="text" id="inpUnit" placeholder="VD: Phòng Tổng hợp / K15A">
         </div>
       </div>
 
-      <div>
-        <label for="inpUnit">Đơn vị / Lớp (tuỳ chọn)</label>
-        <input type="text" id="inpUnit" placeholder="VD: Phòng Tổng hợp / K15A">
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">2</span><span>Xác nhận điều kiện tại chỗ</span></div>
+        <div id="pinBox" hidden>
+          <label for="inpPin">Mã PIN 4 số (do chủ trì đọc to tại phòng) *</label>
+          <input type="text" id="inpPin" inputmode="numeric" maxlength="6" placeholder="Nhập 4 số PIN">
+        </div>
+        <label class="chk" style="font-size:13px">
+          <input type="checkbox" id="chkConsent">
+          Tôi đồng ý cung cấp toạ độ GPS tại thời điểm bấm nút để xác nhận hiện diện (hệ thống không theo dõi vị trí liên tục).
+        </label>
       </div>
 
-      <div id="pinBox" hidden>
-        <label for="inpPin">Mã PIN tại chỗ (do chủ trì đọc to) *</label>
-        <input type="text" id="inpPin" inputmode="numeric" maxlength="6" placeholder="Nhập 4 số PIN">
+      <div class="step-section">
+        <div class="step-head"><span class="step-num">3</span><span>Gửi điểm danh</span></div>
+        <button type="button" class="btn p" id="btnCheckin">Lấy vị trí GPS &amp; Điểm danh ngay</button>
+        <p class="hint" id="gpsProgress" style="margin:0" hidden></p>
       </div>
-
-      <label class="chk" style="font-size:13px">
-        <input type="checkbox" id="chkConsent">
-        Tôi đồng ý cung cấp toạ độ GPS tại thời điểm điểm danh để xác nhận hiện diện (không theo dõi liên tục).
-      </label>
-
-      <button type="button" class="btn p" id="btnCheckin">Lấy vị trí GPS &amp; Điểm danh</button>
-      <p class="hint" id="gpsProgress" hidden></p>
     </div>
   </div>
 
@@ -126,8 +153,17 @@
   </div>
 </div>
 
+<nav class="mobile-nav" aria-label="Điều hướng di động">
+  <a data-nav="home" href="index.html">Trang chủ</a>
+  <a data-nav="host" href="host.html">Chủ trì</a>
+  <a data-nav="studio" href="qr-studio.html">QR Studio</a>
+  <a data-nav="checkin" href="checkin.html">Điểm danh</a>
+  <a data-nav="guide" href="guide.html">Hướng dẫn</a>
+</nav>
+
 <div id="toast" role="status"></div>
 <script src="js/config.js"></script>
+<script src="js/nav.js"></script>
 <script src="js/checkin.js"></script>
 </body>
 </html>
