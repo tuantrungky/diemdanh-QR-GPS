@@ -75,9 +75,22 @@ function verifyIdToken_(idToken) {
 }
 
 function requireHost_(req) {
-  var user = verifyIdToken_(req.idToken);
-  var host = findHost_(user.email);
+  var email = '';
+  var newHostToken = '';
+  if (req.idToken) {
+    var user = verifyIdToken_(req.idToken);
+    email = user.email;
+    newHostToken = issueHostToken_(hmacHex_, getServerSecret_(), email, Date.now()).token;
+  } else if (req.hostToken) {
+    var verified = verifyHostToken_(hmacHex_, getServerSecret_(), req.hostToken, Date.now());
+    if (!verified) throw new Error('HOST_SESSION_EXPIRED');
+    email = verified.email;
+  } else {
+    throw new Error('NO_ID_TOKEN');
+  }
+  var host = findHost_(email);
   if (!host) throw new Error('NOT_A_HOST');
+  if (newHostToken) host._newHostToken = newHostToken;
   return host;
 }
 
@@ -362,7 +375,8 @@ function listMySessions_(req) {
 
   return {
     ok: true,
-    host: host,
+    host: { email: host.email, fullName: host.fullName, role: host.role },
+    hostToken: host._newHostToken || req.hostToken || '',
     sessions: out,
     remainingMailQuota: getRemainingMailQuota_()
   };
@@ -387,6 +401,12 @@ function createSession_(req) {
   var pin = String(req.pin || '').trim();
   var pinHash = (qrMode === 'static' && pin) ? sha256Hex_(sid + '|' + pin) : '';
 
+  var startStr = String(req.startTime || '').trim();
+  var endStr = String(req.endTime || '').trim();
+  if (!validateTimeRange_(startStr, endStr).ok) {
+    throw new Error('INVALID_TIME_RANGE');
+  }
+
   var row = {
     SessionId: sid,
     HostEmail: host.email,
@@ -400,8 +420,8 @@ function createSession_(req) {
     RotateSec: rotateSec,
     AccessMode: accessMode,
     PinHash: pinHash,
-    StartTime: String(req.startTime || '').trim(),
-    EndTime: String(req.endTime || '').trim(),
+    StartTime: startStr,
+    EndTime: endStr,
     Active: true,
     EmailConfirm: !!req.emailConfirm,
     EmailSummary: !!req.emailSummary,
@@ -440,11 +460,40 @@ function updateSession_(req) {
   assertOwnsSession_(host, s);
 
   var patch = {};
+  if (req.title !== undefined) {
+    var t = String(req.title || '').trim();
+    if (!t) throw new Error('MISSING_TITLE');
+    patch.Title = t;
+  }
+  if (req.locationName !== undefined) patch.LocationName = String(req.locationName || '').trim();
+  if (req.lat !== undefined && req.lng !== undefined) {
+    var lat = Number(req.lat), lng = Number(req.lng);
+    if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      throw new Error('INVALID_COORDS');
+    }
+    patch.Lat = lat;
+    patch.Lng = lng;
+  }
   if (req.active !== undefined) patch.Active = !!req.active;
   if (req.radius !== undefined) patch.Radius_m = effectiveRadius_(0, req.radius);
+  if (req.qrMode !== undefined) patch.QrMode = req.qrMode === 'static' ? 'static' : 'rotating';
+  if (req.rotateSec !== undefined) patch.RotateSec = Math.max(10, Math.min(300, Number(req.rotateSec) || 30));
+  if (req.accessMode !== undefined) patch.AccessMode = req.accessMode === 'roster' ? 'roster' : 'open';
+  if (req.pin !== undefined && String(req.pin).trim()) {
+    patch.PinHash = sha256Hex_(s.SessionId + '|' + String(req.pin).trim());
+  }
+  if (req.startTime !== undefined) patch.StartTime = String(req.startTime || '').trim();
   if (req.endTime !== undefined) patch.EndTime = String(req.endTime || '').trim();
+
+  var nextStart = patch.StartTime !== undefined ? patch.StartTime : s.StartTime;
+  var nextEnd = patch.EndTime !== undefined ? patch.EndTime : s.EndTime;
+  if (!validateTimeRange_(nextStart, nextEnd).ok) {
+    throw new Error('INVALID_TIME_RANGE');
+  }
   if (req.emailConfirm !== undefined) patch.EmailConfirm = !!req.emailConfirm;
   if (req.emailSummary !== undefined) patch.EmailSummary = !!req.emailSummary;
+  if (req.requireGoogle !== undefined) patch.RequireGoogle = !!req.requireGoogle;
+  if (req.twoPhase !== undefined) patch.TwoPhase = !!req.twoPhase;
   if (req.currentPhase !== undefined) {
     patch.CurrentPhase = String(req.currentPhase).toUpperCase() === 'OUT' ? 'OUT' : 'IN';
   }

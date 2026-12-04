@@ -90,6 +90,28 @@ function verifyFillTicket_(hmacFn, secret, sessionId, ticket, nowMs) {
   return sig === expected;
 }
 
+/**
+ * Cấp phiên đăng nhập Chủ trì (mặc định 7 ngày) ký bằng HMAC để không phải đăng nhập lại khi chuyển trang.
+ */
+function issueHostToken_(hmacFn, secret, email, nowMs, ttlSec) {
+  var ttl = Math.max(300, Number(ttlSec) || (7 * 24 * 3600));
+  var em = String(email || '').trim().toLowerCase();
+  var expMs = nowMs + ttl * 1000;
+  var sig = String(hmacFn(secret, 'HOST|' + em + '|' + expMs)).slice(0, 20).toUpperCase();
+  return { token: em + '|' + expMs + '|' + sig, expiresAt: expMs };
+}
+
+function verifyHostToken_(hmacFn, secret, token, nowMs) {
+  var parts = String(token || '').trim().split('|');
+  if (parts.length !== 3) return null;
+  var em = String(parts[0] || '').trim().toLowerCase();
+  var expMs = Number(parts[1]);
+  var sig = String(parts[2] || '').toUpperCase();
+  if (!em || !isFinite(expMs) || nowMs > expMs) return null;
+  var expected = String(hmacFn(secret, 'HOST|' + em + '|' + expMs)).slice(0, 20).toUpperCase();
+  return sig === expected ? { email: em, expiresAt: expMs } : null;
+}
+
 /** Gắn cờ bất thường (chỉ gắn cờ, không chặn). rows: các dòng Attendance của phiên. */
 function anomalyFlags_(row, rows) {
   var flags = [];
@@ -99,6 +121,18 @@ function anomalyFlags_(row, rows) {
   var dev = rows.filter(function (r) { return r.deviceHash && r.deviceHash === row.deviceHash && r.email !== row.email; });
   if (dev.length) flags.push('SHARED_DEVICE');
   return flags;
+}
+
+/** Kiểm tra thời gian kết thúc phải sau thời gian bắt đầu (nếu cả 2 đều có). */
+function validateTimeRange_(startTime, endTime) {
+  var sRaw = String(startTime || '').trim();
+  var eRaw = String(endTime || '').trim();
+  if (!sRaw || !eRaw) return { ok: true };
+  var st = Date.parse(sRaw);
+  var en = Date.parse(eRaw);
+  if (!isFinite(st) || !isFinite(en)) return { ok: true };
+  if (en <= st) return { ok: false, code: 'INVALID_TIME_RANGE' };
+  return { ok: true };
 }
 
 /** Kiểm tra phiên có đang mở và nằm trong khung thời gian không. */

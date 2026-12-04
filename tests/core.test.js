@@ -117,4 +117,18 @@ assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket, now + 121000)); // 
 assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S2', ft.ticket, now + 1000));   // sai session
 assert.ok(!ctx.verifyFillTicket_(hm, 'sec', 'S1', ft.ticket + 'A', now + 1000)); // giả mạo
 
+// issueHostToken_ & verifyHostToken_
+const ht = ctx.issueHostToken_(hm, 'sec', 'Host@Gmail.Com', now, 7 * 24 * 3600);
+const hv = ctx.verifyHostToken_(hm, 'sec', ht.token, now + 3600 * 1000);
+assert.strictEqual(hv.email, 'host@gmail.com');
+assert.strictEqual(ctx.verifyHostToken_(hm, 'sec', ht.token, now + 8 * 24 * 3600 * 1000), null); // hết hạn
+assert.strictEqual(ctx.verifyHostToken_(hm, 'sec', ht.token + 'X', now + 1000), null);           // giả mạo
+
+// validateTimeRange_
+assert.strictEqual(ctx.validateTimeRange_('2026-12-04T08:00', '2026-12-04T10:00').ok, true);
+assert.strictEqual(ctx.validateTimeRange_('2026-12-04T14:00', '2026-12-04T14:00').code, 'INVALID_TIME_RANGE');
+assert.strictEqual(ctx.validateTimeRange_('2026-12-04T15:00', '2026-12-04T14:00').code, 'INVALID_TIME_RANGE');
+assert.strictEqual(ctx.validateTimeRange_('', '2026-12-04T14:00').ok, true);
+assert.strictEqual(ctx.validateTimeRange_('2026-12-04T14:00', '').ok, true);
+
 console.log('OK: tất cả test Core đạt');

@@ -7,12 +7,16 @@
 
   if (window.DiemDanhNav) window.DiemDanhNav.init('host', 'index.html');
 
+  var HOST_AUTH_KEY = 'diemdanh_host_auth_v1';
+
   var state = {
     idToken: '',
+    hostToken: '',
     host: null,
     sessions: [],
     groups: [],
     editingGroupId: '',
+    editingSessionId: '',
     currentReport: null,
     currentAnalytics: null,
     map: null,
@@ -20,6 +24,30 @@
     circle: null,
     hostLiveCoords: null
   };
+
+  function saveHostAuth(tok) {
+    if (!tok) return;
+    state.hostToken = tok;
+    try { localStorage.setItem(HOST_AUTH_KEY, tok); } catch (e) {}
+  }
+
+  function loadHostAuth() {
+    try { return localStorage.getItem(HOST_AUTH_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function clearHostAuth() {
+    state.idToken = '';
+    state.hostToken = '';
+    try { localStorage.removeItem(HOST_AUTH_KEY); } catch (e) {}
+  }
+
+  function authFields() {
+    return { idToken: state.idToken, hostToken: state.hostToken };
+  }
+
+  function hostApi(payload) {
+    return C.callApi(Object.assign({}, authFields(), payload));
+  }
 
   function toast(m) {
     var t = $('#toast');
@@ -54,7 +82,7 @@
     if (name === 'create' && state.map) {
       setTimeout(function () { state.map.invalidateSize(); }, 100);
     }
-    if (name === 'analytics' && state.idToken && !state.currentAnalytics) {
+    if (name === 'analytics' && (state.idToken || state.hostToken) && !state.currentAnalytics) {
       loadAnalytics();
     }
   }
@@ -207,14 +235,23 @@
   }
 
   function loadSessions() {
-    if (!state.idToken) return;
-    C.callApi({ action: 'listMySessions', idToken: state.idToken }).then(function (res) {
+    if (!state.idToken && !state.hostToken) return;
+    hostApi({ action: 'listMySessions' }).then(function (res) {
       if (!res.ok) {
+        if (res.error === 'HOST_SESSION_EXPIRED' || res.error === 'INVALID_ID_TOKEN' || res.error === 'NO_ID_TOKEN') {
+          clearHostAuth();
+          $('#hostWorkspace').hidden = true;
+          $('#btnSignOut').hidden = true;
+          $('#hostGisBtn').hidden = false;
+          $('#hostStatus').textContent = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập Google lại.';
+          return;
+        }
         $('#hostStatus').textContent = res.error === 'NOT_A_HOST'
           ? 'Tài khoản này chưa được cấp quyền trong sheet Hosts.'
           : ('Lỗi: ' + res.error);
         return;
       }
+      if (res.hostToken) saveHostAuth(res.hostToken);
       state.host = res.host;
       state.sessions = res.sessions || [];
       $('#hostWorkspace').hidden = false;
@@ -281,6 +318,7 @@
         '<div class="row">' +
           '<a class="btn sm p" href="' + esc(studioUrl) + '" target="_blank">Mở QR Studio</a>' +
           (s.qrMode === 'rotating' ? '<a class="btn sm" href="' + esc(displayUrl) + '" target="_blank">Chiếu QR xoay</a>' : '') +
+          '<button type="button" class="btn sm" data-act="edit" data-id="' + esc(s.sessionId) + '">Chỉnh sửa</button>' +
           (s.twoPhase ? '<button type="button" class="btn sm" data-act="phase" data-id="' + esc(s.sessionId) + '">' + (s.currentPhase === 'OUT' ? 'Chuyển về lượt VÀO' : 'Chuyển sang lượt RA') + '</button>' : '') +
           '<button type="button" class="btn sm" data-act="expand" data-id="' + esc(s.sessionId) + '">+20m bán kính</button>' +
           '<button type="button" class="btn sm" data-act="toggle" data-id="' + esc(s.sessionId) + '">' + (s.active ? 'Đóng phiên' : 'Mở lại') + '</button>' +
@@ -297,18 +335,20 @@
       if (!sess) return;
       if (b.dataset.act === 'report') {
         loadReport(sid);
+      } else if (b.dataset.act === 'edit') {
+        startEditSession(sess);
       } else if (b.dataset.act === 'phase') {
         var nextP = sess.currentPhase === 'OUT' ? 'IN' : 'OUT';
-        C.callApi({ action: 'updateSession', idToken: state.idToken, sessionId: sid, currentPhase: nextP }).then(function (r) {
+        hostApi({ action: 'updateSession', sessionId: sid, currentPhase: nextP }).then(function (r) {
           if (r.ok) { toast('Đã chuyển sang ' + (nextP === 'OUT' ? 'Lượt RA (Cuối giờ)' : 'Lượt VÀO (Đầu giờ)') + '.'); loadSessions(); }
         });
       } else if (b.dataset.act === 'toggle') {
-        C.callApi({ action: 'updateSession', idToken: state.idToken, sessionId: sid, active: !sess.active }).then(function (r) {
+        hostApi({ action: 'updateSession', sessionId: sid, active: !sess.active }).then(function (r) {
           if (r.ok) { toast('Đã cập nhật trạng thái phiên.'); loadSessions(); }
         });
       } else if (b.dataset.act === 'expand') {
         var nextR = Math.min(150, (Number(sess.effectiveRadius) || 30) + 20);
-        C.callApi({ action: 'updateSession', idToken: state.idToken, sessionId: sid, radius: nextR }).then(function (r) {
+        hostApi({ action: 'updateSession', sessionId: sid, radius: nextR }).then(function (r) {
           if (r.ok) { toast('Đã mở rộng bán kính thành ' + r.radius + 'm.'); loadSessions(); }
         });
       }
@@ -317,7 +357,7 @@
 
   function loadReport(sid) {
     switchTab('report');
-    C.callApi({ action: 'getSessionReport', idToken: state.idToken, sessionId: sid }).then(function (res) {
+    hostApi({ action: 'getSessionReport', sessionId: sid }).then(function (res) {
       if (!res.ok) return toast('Lỗi tải báo cáo: ' + res.error);
       state.currentReport = res;
       var s = res.session, sum = res.summary;
@@ -381,9 +421,8 @@
       var b = e.target.closest('button[data-rev]');
       if (!b || !state.currentReport) return;
       var sid = state.currentReport.session.sessionId;
-      C.callApi({
+      hostApi({
         action: 'reviewAttendance',
-        idToken: state.idToken,
         sessionId: sid,
         row: Number(b.dataset.row),
         decision: b.dataset.rev
@@ -454,13 +493,182 @@
     $('#btnSendSummaryNow').onclick = function () {
       var rep = state.currentReport;
       if (!rep) return;
-      C.callApi({ action: 'triggerSummaryEmail', idToken: state.idToken, sessionId: rep.session.sessionId }).then(function (r) {
+      hostApi({ action: 'triggerSummaryEmail', sessionId: rep.session.sessionId }).then(function (r) {
         toast(r.ok ? 'Đã gửi email tổng kết về Gmail của bạn.' : ('Không gửi được: ' + JSON.stringify(r.result)));
       });
     };
   }
 
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  function initTimePickers() {
+    var hOpts = '';
+    for (var h = 0; h < 24; h++) hOpts += '<option value="' + pad2(h) + '">' + pad2(h) + 'h</option>';
+    var mOpts = '';
+    for (var m = 0; m < 60; m++) mOpts += '<option value="' + pad2(m) + '">' + pad2(m) + 'p</option>';
+
+    $('#fStartHour').innerHTML = hOpts;
+    $('#fEndHour').innerHTML = hOpts;
+    $('#fStartMin').innerHTML = mOpts;
+    $('#fEndMin').innerHTML = mOpts;
+    $('#fStartHour').value = '08';
+    $('#fEndHour').value = '10';
+    $('#fStartMin').value = '00';
+    $('#fEndMin').value = '00';
+
+    var onStartChange = function () {
+      var sd = $('#fStartDate').value;
+      if (sd && !$('#fEndDate').value) $('#fEndDate').value = sd;
+      validateTimePickers();
+    };
+    ['#fStartDate', '#fStartHour', '#fStartMin'].forEach(function (sel) {
+      $(sel).addEventListener('change', onStartChange);
+    });
+    ['#fEndDate', '#fEndHour', '#fEndMin'].forEach(function (sel) {
+      $(sel).addEventListener('change', validateTimePickers);
+    });
+
+    $('#btnTimeNow').onclick = function () {
+      var now = new Date();
+      setPickerFromDate('Start', now);
+      setPickerFromDate('End', new Date(now.getTime() + 120 * 60000));
+      validateTimePickers();
+    };
+    $('#btnTimeClear').onclick = function () {
+      setPickerFromVal('Start', '');
+      setPickerFromVal('End', '');
+      validateTimePickers();
+    };
+    $$('[data-dur]').forEach(function (b) {
+      b.onclick = function () {
+        var mins = Number(b.dataset.dur) || 60;
+        var stIso = getPickerIso('Start');
+        var baseMs = stIso ? Date.parse(stIso) : Date.now();
+        if (!stIso) setPickerFromDate('Start', new Date(baseMs));
+        setPickerFromDate('End', new Date(baseMs + mins * 60000));
+        validateTimePickers();
+      };
+    });
+    validateTimePickers();
+  }
+
+  function setPickerFromDate(prefix, d) {
+    var dateStr = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    $('#f' + prefix + 'Date').value = dateStr;
+    $('#f' + prefix + 'Hour').value = pad2(d.getHours());
+    $('#f' + prefix + 'Min').value = pad2(d.getMinutes());
+  }
+
+  function setPickerFromVal(prefix, val) {
+    if (!val) {
+      $('#f' + prefix + 'Date').value = '';
+      $('#f' + prefix + 'Hour').value = prefix === 'Start' ? '08' : '10';
+      $('#f' + prefix + 'Min').value = '00';
+      return;
+    }
+    var s = String(val).trim();
+    var m = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/);
+    if (m) {
+      $('#f' + prefix + 'Date').value = m[1];
+      $('#f' + prefix + 'Hour').value = m[2];
+      $('#f' + prefix + 'Min').value = m[3];
+      return;
+    }
+    var ms = Date.parse(s);
+    if (isFinite(ms)) setPickerFromDate(prefix, new Date(ms));
+  }
+
+  function getPickerIso(prefix) {
+    var d = $('#f' + prefix + 'Date').value;
+    if (!d) return '';
+    return d + 'T' + $('#f' + prefix + 'Hour').value + ':' + $('#f' + prefix + 'Min').value;
+  }
+
+  function formatVi24(iso) {
+    var m = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    return m ? (m[4] + ':' + m[5] + ' ' + m[3] + '/' + m[2] + '/' + m[1]) : iso;
+  }
+
+  function validateTimePickers() {
+    var start = getPickerIso('Start');
+    var end = getPickerIso('End');
+    var info = $('#timeRangeInfo');
+    var endCard = $('#endCard');
+
+    if (start && end) {
+      var stMs = Date.parse(start), enMs = Date.parse(end);
+      if (enMs <= stMs) {
+        endCard.classList.add('invalid');
+        info.className = 'dt-summary err';
+        info.textContent = 'Lỗi: Thời gian kết thúc (' + formatVi24(end) + ') phải SAU thời gian bắt đầu (' + formatVi24(start) + ')!';
+        return { ok: false, start: start, end: end };
+      }
+      var diffMin = Math.round((enMs - stMs) / 60000);
+      var hrs = Math.floor(diffMin / 60), rem = diffMin % 60;
+      var durTxt = (hrs ? hrs + ' giờ ' : '') + (rem ? rem + ' phút' : '');
+      endCard.classList.remove('invalid');
+      info.className = 'dt-summary';
+      info.textContent = 'Hợp lệ · Thời lượng: ' + durTxt.trim() + ' (' + formatVi24(start) + ' → ' + formatVi24(end) + ')';
+      return { ok: true, start: start, end: end };
+    }
+
+    endCard.classList.remove('invalid');
+    info.className = 'dt-summary mut';
+    if (start && !end) info.textContent = 'Bắt đầu lúc ' + formatVi24(start) + ' · Không giới hạn giờ kết thúc.';
+    else if (!start && end) info.textContent = 'Mở ngay · Kết thúc lúc ' + formatVi24(end) + '.';
+    else info.textContent = 'Để trống nếu mở ngay và không giới hạn giờ kết thúc.';
+    return { ok: true, start: start, end: end };
+  }
+
+  function startEditSession(s) {
+    state.editingSessionId = s.sessionId;
+    $('#formHeading').textContent = 'Chỉnh sửa phiên: ' + s.title + ' (' + s.sessionId + ')';
+    $('#btnCreateSession').textContent = 'Lưu thay đổi';
+    $('#btnCancelEdit').hidden = false;
+    $('#btnCloneLast').hidden = true;
+
+    $('#fTitle').value = s.title || '';
+    $('#fLocName').value = s.locationName || '';
+    $('#fRadius').value = s.effectiveRadius || s.radius || 30;
+    $('#fQrMode').value = s.qrMode || 'rotating';
+    $('#fQrMode').onchange();
+    $('#fRotateSec').value = String(s.rotateSec || 30);
+    $('#fAccessMode').value = s.accessMode || 'open';
+    $('#fAccessMode').onchange();
+    setPickerFromVal('Start', s.startTime);
+    setPickerFromVal('End', s.endTime);
+    validateTimePickers();
+    $('#fPin').value = '';
+    $('#fPin').placeholder = s.hasPin ? 'Để trống nếu giữ nguyên PIN cũ' : 'Để trống nếu không dùng PIN';
+    $('#fTwoPhase').checked = !!s.twoPhase;
+    $('#fRequireGoogle').checked = !!s.requireGoogle;
+    $('#fEmailConfirm').checked = !!s.emailConfirm;
+    $('#fEmailSummary').checked = !!s.emailSummary;
+    switchTab('create');
+    if (isFinite(s.lat) && isFinite(s.lng)) {
+      setPickedLocation(s.lat, s.lng, null, 'Toạ độ hiện tại của phiên');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function exitEditMode(goToList) {
+    state.editingSessionId = '';
+    $('#formHeading').textContent = 'Tạo phiên điểm danh mới (4 bước)';
+    $('#btnCreateSession').textContent = 'Tạo phiên điểm danh';
+    $('#btnCancelEdit').hidden = true;
+    $('#btnCloneLast').hidden = false;
+    $('#fTitle').value = '';
+    $('#fLocName').value = '';
+    setPickerFromVal('Start', '');
+    setPickerFromVal('End', '');
+    validateTimePickers();
+    $('#fPin').value = '';
+    $('#fPin').placeholder = 'Để trống nếu không dùng PIN';
+    if (goToList) switchTab('list');
+  }
+
   function bindCreateForm() {
+    initTimePickers();
     $('#fQrMode').onchange = function () {
       var isRot = $('#fQrMode').value === 'rotating';
       $('#rotSecBox').hidden = !isRot;
@@ -512,17 +720,56 @@
       e.target.value = '';
     };
 
+    $('#btnCancelEdit').onclick = function () {
+      exitEditMode(true);
+    };
+
     $('#btnCreateSession').onclick = function () {
       var title = $('#fTitle').value.trim();
       var lat = parseFloat($('#fLat').value), lng = parseFloat($('#fLng').value);
       if (!title) return toast('Nhập tên buổi học / cuộc họp.');
       if (!isFinite(lat) || !isFinite(lng)) return toast('Vui lòng chọn vị trí trên bản đồ hoặc bấm "Tôi đang ở đây".');
+      var timeCheck = validateTimePickers();
+      if (!timeCheck.ok) return toast('Thời gian kết thúc phải sau thời gian bắt đầu!');
 
       var btn = $('#btnCreateSession');
       btn.disabled = true;
-      C.callApi({
+
+      if (state.editingSessionId) {
+        var editSid = state.editingSessionId;
+        hostApi({
+          action: 'updateSession',
+          sessionId: editSid,
+          title: title,
+          locationName: $('#fLocName').value.trim(),
+          lat: lat,
+          lng: lng,
+          radius: Number($('#fRadius').value) || 30,
+          qrMode: $('#fQrMode').value,
+          rotateSec: Number($('#fRotateSec').value) || 30,
+          accessMode: $('#fAccessMode').value,
+          pin: $('#fPin').value.trim(),
+          startTime: timeCheck.start,
+          endTime: timeCheck.end,
+          emailConfirm: $('#fEmailConfirm').checked,
+          emailSummary: $('#fEmailSummary').checked,
+          requireGoogle: $('#fRequireGoogle').checked,
+          twoPhase: $('#fTwoPhase').checked
+        }).then(function (res) {
+          btn.disabled = false;
+          if (!res.ok) return toast(res.error === 'INVALID_TIME_RANGE' ? 'Thời gian kết thúc phải sau thời gian bắt đầu!' : ('Lỗi cập nhật phiên: ' + res.error));
+          toast('Đã lưu thay đổi phiên ' + editSid + '.');
+          exitEditMode(true);
+          loadSessions();
+        }).catch(function (e) {
+          btn.disabled = false;
+          toast('Lỗi: ' + e.message);
+        });
+        return;
+      }
+
+      hostApi({
         action: 'createSession',
-        idToken: state.idToken,
         title: title,
         locationName: $('#fLocName').value.trim(),
         lat: lat,
@@ -533,8 +780,8 @@
         rotateSec: Number($('#fRotateSec').value) || 30,
         accessMode: $('#fAccessMode').value,
         pin: $('#fPin').value.trim(),
-        startTime: $('#fStart').value,
-        endTime: $('#fEnd').value,
+        startTime: timeCheck.start,
+        endTime: timeCheck.end,
         emailConfirm: $('#fEmailConfirm').checked,
         emailSummary: $('#fEmailSummary').checked,
         requireGoogle: $('#fRequireGoogle').checked,
@@ -542,7 +789,7 @@
         roster: $('#fAccessMode').value === 'roster' ? parseRoster($('#fRoster').value) : []
       }).then(function (res) {
         btn.disabled = false;
-        if (!res.ok) return toast('Lỗi tạo phiên: ' + res.error);
+        if (!res.ok) return toast(res.error === 'INVALID_TIME_RANGE' ? 'Thời gian kết thúc phải sau thời gian bắt đầu!' : ('Lỗi tạo phiên: ' + res.error));
         toast('Đã tạo phiên ' + res.sessionId + ' (bán kính ' + res.effectiveRadius + 'm).');
         loadSessions();
         switchTab('list');
@@ -559,7 +806,7 @@
   $('#btnRefreshList').onclick = loadSessions;
   $('#btnBackToList').onclick = function () { switchTab('list'); };
   $('#btnSignOut').onclick = function () {
-    state.idToken = '';
+    clearHostAuth();
     state.host = null;
     state.sessions = [];
     $('#hostWorkspace').hidden = true;
@@ -606,7 +853,7 @@
   }
 
   function loadGroups() {
-    C.callApi({ action: 'listMyGroups', idToken: state.idToken }).then(function (res) {
+    hostApi({ action: 'listMyGroups' }).then(function (res) {
       if (!res.ok) return;
       state.groups = res.groups || [];
       $('#groupCount').textContent = state.groups.length;
@@ -647,9 +894,8 @@
       var members = parseRoster($('#gMembers').value);
       if (!name) return toast('Nhập tên lớp / đơn vị.');
       if (!members.length) return toast('Nhập ít nhất 1 thành viên.');
-      C.callApi({
+      hostApi({
         action: 'saveGroup',
-        idToken: state.idToken,
         groupId: state.editingGroupId,
         groupName: name,
         members: members
@@ -681,7 +927,7 @@
       }
       var delBtn = e.target.closest('button[data-gdel]');
       if (delBtn) {
-        C.callApi({ action: 'deleteGroup', idToken: state.idToken, groupId: delBtn.dataset.gdel }).then(function (res) {
+        hostApi({ action: 'deleteGroup', groupId: delBtn.dataset.gdel }).then(function (res) {
           if (res.ok) { toast('Đã xóa danh sách.'); loadGroups(); }
         });
       }
@@ -699,7 +945,7 @@
   }
 
   function loadAnalytics() {
-    C.callApi({ action: 'getAnalytics', idToken: state.idToken }).then(function (res) {
+    hostApi({ action: 'getAnalytics' }).then(function (res) {
       if (!res.ok) return toast('Lỗi tải tổng hợp: ' + res.error);
       var a = res.analytics;
       state.currentAnalytics = a;
@@ -722,7 +968,15 @@
   }
 
   initConfigBar();
-  C.loadRemoteConfig().then(initGoogleLogin);
+  C.loadRemoteConfig().then(function () {
+    initGoogleLogin();
+    var savedTok = loadHostAuth();
+    if (savedTok) {
+      state.hostToken = savedTok;
+      $('#hostStatus').textContent = 'Đang khôi phục phiên đăng nhập…';
+      loadSessions();
+    }
+  });
   bindCreateForm();
   bindReportActions();
   bindGroupsAndAnalytics();

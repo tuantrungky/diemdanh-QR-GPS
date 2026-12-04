@@ -117,6 +117,7 @@ input[type=tel],
 input[type=email],
 input[type=url],
 input[type=number],
+input[type=date],
 textarea,
 select {
   width: 100%;
@@ -653,6 +654,37 @@ input[type=color] {
 .token-timer.expired { background: var(--soft); color: var(--acc); border-color: rgba(200, 32, 47, 0.35); }
 .timer-bar-wrap { height: 6px; border-radius: 999px; background: rgba(128, 128, 128, 0.22); overflow: hidden; }
 .timer-bar-fill { height: 100%; width: 100%; background: currentColor; transition: width 0.3s linear; }
+
+/* 24h Date & Time Picker */
+.dt-wrap { display: grid; gap: 10px; }
+.dt-quick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.dt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dt-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.dt-card.invalid {
+  border-color: var(--acc);
+  background: var(--soft);
+}
+.dt-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.dt-row input[type=date] { flex: 1; min-width: 120px; }
+.dt-row select { width: 68px; padding: 9px 6px; text-align: center; font-weight: 600; }
+.dt-sep { font-weight: 700; color: var(--mut); }
+.dt-summary { font-size: 12.5px; margin: 0; color: var(--ok); font-weight: 600; }
+.dt-summary.err { color: var(--acc); }
+.dt-summary.mut { color: var(--mut); font-weight: 500; }
+@media (max-width: 860px) {
+  .dt-grid { grid-template-columns: 1fr; }
+}
 
 @media print {
   header, main, #toast, .modal-backdrop, .mobile-nav { display: none !important; }

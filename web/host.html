@@ -93,7 +93,7 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
     <!-- TAB TẠO PHIÊN -->
     <div class="card" id="tabCreate" style="margin-top:16px">
       <div class="row" style="justify-content:space-between;margin-bottom:14px">
-        <h2 style="margin:0;font-size:17px">Tạo phiên điểm danh mới (4 bước)</h2>
+        <h2 style="margin:0;font-size:17px" id="formHeading">Tạo phiên điểm danh mới (4 bước)</h2>
         <button type="button" class="btn sm" id="btnCloneLast">Nhân bản phiên gần nhất</button>
       </div>
       <div class="panel" style="margin:0">
@@ -163,16 +163,48 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
             </div>
           </div>
 
-          <div class="grid3">
-            <div>
-              <label for="fAccessMode">Đối tượng điểm danh</label>
-              <select id="fAccessMode">
-                <option value="open">Phiên mở (nhập Tên + Mã / Google)</option>
-                <option value="roster">Theo danh sách (Roster)</option>
-              </select>
+          <div>
+            <label for="fAccessMode">Đối tượng điểm danh</label>
+            <select id="fAccessMode">
+              <option value="open">Phiên mở (nhập Tên + Mã / Google)</option>
+              <option value="roster">Theo danh sách (Roster)</option>
+            </select>
+          </div>
+
+          <!-- Chọn ngày giờ định dạng 24h -->
+          <div class="dt-wrap">
+            <div class="row" style="justify-content:space-between">
+              <div class="lbl" style="margin:0">Thời gian diễn ra (định dạng 24 giờ · tuỳ chọn)</div>
+              <div class="dt-quick">
+                <button type="button" class="btn sm" id="btnTimeNow">Bắt đầu ngay</button>
+                <button type="button" class="btn sm" data-dur="60">+1 giờ</button>
+                <button type="button" class="btn sm" data-dur="120">+2 giờ</button>
+                <button type="button" class="btn sm" data-dur="180">+3 giờ</button>
+                <button type="button" class="btn sm" data-dur="240">+4 giờ</button>
+                <button type="button" class="btn sm" id="btnTimeClear">Xóa giờ</button>
+              </div>
             </div>
-            <div><label for="fStart">Giờ bắt đầu (tuỳ chọn)</label><input type="datetime-local" id="fStart"></div>
-            <div><label for="fEnd">Giờ kết thúc (tuỳ chọn, để tự gửi tổng kết)</label><input type="datetime-local" id="fEnd"></div>
+            <div class="dt-grid">
+              <div class="dt-card" id="startCard">
+                <div class="lbl" style="margin:0">Bắt đầu (Ngày · Giờ : Phút)</div>
+                <div class="dt-row">
+                  <input type="date" id="fStartDate" aria-label="Ngày bắt đầu">
+                  <select id="fStartHour" aria-label="Giờ bắt đầu (24h)"></select>
+                  <span class="dt-sep">:</span>
+                  <select id="fStartMin" aria-label="Phút bắt đầu"></select>
+                </div>
+              </div>
+              <div class="dt-card" id="endCard">
+                <div class="lbl" style="margin:0">Kết thúc — phải sau giờ bắt đầu</div>
+                <div class="dt-row">
+                  <input type="date" id="fEndDate" aria-label="Ngày kết thúc">
+                  <select id="fEndHour" aria-label="Giờ kết thúc (24h)"></select>
+                  <span class="dt-sep">:</span>
+                  <select id="fEndMin" aria-label="Phút kết thúc"></select>
+                </div>
+              </div>
+            </div>
+            <p class="dt-summary mut" id="timeRangeInfo">Để trống nếu mở ngay và không giới hạn giờ kết thúc.</p>
           </div>
 
           <div class="row" style="gap:16px">
@@ -206,7 +238,10 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
             </div>
             <span class="hint" id="quotaHint" style="margin:0"></span>
           </div>
-          <button type="button" class="btn p" id="btnCreateSession">Tạo phiên điểm danh</button>
+          <div class="row">
+            <button type="button" class="btn p" id="btnCreateSession">Tạo phiên điểm danh</button>
+            <button type="button" class="btn" id="btnCancelEdit" hidden>Hủy chỉnh sửa</button>
+          </div>
         </div>
       </div>
     </div>
