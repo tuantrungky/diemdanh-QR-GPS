@@ -47,8 +47,8 @@
     return { idToken: state.idToken, hostToken: state.hostToken };
   }
 
-  function hostApi(payload) {
-    return C.callApi(Object.assign({}, authFields(), payload));
+  function hostApi(payload, opts) {
+    return C.callApi(Object.assign({}, authFields(), payload), null, opts);
   }
 
   function toast(m) {
@@ -177,6 +177,7 @@
     var btn = $('#btnMyGps');
     btn.disabled = true;
     $('#gpsLocStatus').textContent = 'Đang đo GPS tại chỗ trong 8 giây để chọn mẫu chính xác nhất…';
+    C.showLoading('Đang đo GPS tại chỗ (8 giây)…');
 
     var samples = [];
     var settled = false;
@@ -184,13 +185,16 @@
       function (pos) {
         samples.push(pos.coords);
         var bestAcc = Math.min.apply(null, samples.map(function (c) { return c.accuracy; }));
-        $('#gpsLocStatus').textContent = 'Đang đo GPS… (mẫu ' + samples.length + ', tốt nhất ±' + Math.round(bestAcc) + 'm)';
+        var txt = 'Đang đo GPS tại chỗ… (mẫu ' + samples.length + ', tốt nhất ±' + Math.round(bestAcc) + 'm)';
+        $('#gpsLocStatus').textContent = txt;
+        C.updateLoadingText(txt);
       },
       function (err) {
         if (settled) return;
         settled = true;
         navigator.geolocation.clearWatch(wid);
         btn.disabled = false;
+        C.hideLoading();
         toast('Lỗi GPS: ' + err.message);
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
@@ -201,6 +205,7 @@
       settled = true;
       navigator.geolocation.clearWatch(wid);
       btn.disabled = false;
+      C.hideLoading();
       if (!samples.length) return toast('Không thu được mẫu GPS nào.');
       var best = samples.reduce(function (a, b) { return b.accuracy < a.accuracy ? b : a; });
       state.hostLiveCoords = { lat: best.latitude, lng: best.longitude, accuracy: best.accuracy };
@@ -217,12 +222,15 @@
       setPickedLocation(parseFloat(m[1]), parseFloat(m[2]), null, 'Đã đặt theo toạ độ dán');
       return;
     }
+    C.showLoading('Đang tìm kiếm địa điểm…');
     fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))
       .then(function (r) { return r.json(); })
       .then(function (arr) {
+        C.hideLoading();
         if (!arr || !arr.length) return toast('Không tìm thấy địa điểm này.');
         setPickedLocation(parseFloat(arr[0].lat), parseFloat(arr[0].lon), null, 'Tìm thấy: ' + arr[0].display_name);
       }).catch(function () {
+        C.hideLoading();
         toast('Không gọi được dịch vụ tìm địa chỉ.');
       });
   }
@@ -264,7 +272,7 @@
       $('#quotaHint').textContent = 'Quota Gmail hôm nay còn: ' + res.remainingMailQuota + ' email';
       initMap();
       renderSessionList();
-      loadGroups();
+      loadGroups(true);
     }).catch(function (e) {
       toast('Lỗi tải danh sách phiên: ' + e.message);
     });
@@ -844,8 +852,8 @@
     r.readAsArrayBuffer(file);
   }
 
-  function loadGroups() {
-    hostApi({ action: 'listMyGroups' }).then(function (res) {
+  function loadGroups(silent) {
+    hostApi({ action: 'listMyGroups' }, { silent: !!silent }).then(function (res) {
       if (!res.ok) return;
       state.groups = res.groups || [];
       $('#groupCount').textContent = state.groups.length;

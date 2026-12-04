@@ -302,18 +302,22 @@
       if (!navigator.geolocation) {
         return reject(new Error('Trình duyệt không hỗ trợ định vị GPS.'));
       }
+      C.showLoading('Đang đo vị trí GPS chính xác (4 giây)…');
       var samples = [];
       var settled = false;
       var watchId = navigator.geolocation.watchPosition(
         function (pos) {
           samples.push(pos.coords);
-          $('#gpsProgress').textContent = 'Đang đo GPS… (mẫu ' + samples.length + ', sai số tốt nhất ~' +
+          var txt = 'Đang đo GPS… (mẫu ' + samples.length + ', sai số tốt nhất ~' +
             Math.round(Math.min.apply(null, samples.map(function (c) { return c.accuracy; }))) + 'm)';
+          $('#gpsProgress').textContent = txt;
+          C.updateLoadingText(txt);
         },
         function (err) {
           if (settled) return;
           settled = true;
           navigator.geolocation.clearWatch(watchId);
+          C.hideLoading();
           var msg = err.code === 1
             ? 'Bạn đã từ chối quyền Vị trí. Hãy bật quyền Vị trí trong cài đặt trình duyệt.'
             : (err.code === 2 ? 'Không thu được tín hiệu GPS. Hãy bật GPS / Vị trí chính xác và thử lại.' : 'Hết thời gian lấy GPS.');
@@ -326,6 +330,7 @@
         if (settled) return;
         settled = true;
         navigator.geolocation.clearWatch(watchId);
+        C.hideLoading();
         if (!samples.length) {
           return reject(new Error('Không nhận được mẫu GPS nào. Hãy di chuyển gần cửa sổ hoặc bật Vị trí chính xác.'));
         }
