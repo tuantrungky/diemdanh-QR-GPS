@@ -53,7 +53,7 @@
     wrap.className = 'theme-wrap';
     wrap.innerHTML =
       '<button type="button" class="btn sm theme-btn" id="uiThemeBtn" aria-expanded="false" aria-label="Đổi giao diện màu">' +
-        '<span class="theme-dot"></span><span>Giao diện</span>' +
+        '<span class="theme-dot"></span><span class="theme-btn-lbl">Giao diện</span>' +
       '</button>' +
       '<div class="theme-pop" id="uiThemePop" hidden>' +
         '<div>' +

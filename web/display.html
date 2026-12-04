@@ -92,9 +92,15 @@ body {
   place-items: center;
 }
 #qrImg {
-  width: min(62vh, 72vw, 560px);
+  width: min(56vh, 82vw, 540px);
   height: auto;
   display: block;
+}
+@media (max-width: 640px) {
+  body { padding: 12px 14px; gap: 10px; }
+  .title-box { min-width: 0; flex: 1 1 100%; }
+  .title-box h1 { font-size: 18px; }
+  #btnDispBack { padding: 6px 9px; white-space: nowrap; flex: none; }
 }
 #qrErr { color: var(--warn); font-weight: 600; padding: 24px; text-align: center; }
 
