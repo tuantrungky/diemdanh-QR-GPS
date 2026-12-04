@@ -207,7 +207,13 @@
     ['Xanh Đoàn', 'solid', '#0b5cab', '#0b5cab'],
     ['Kẹo anime', 'radial', '#ec4899', '#6366f1'],
     ['Hội nghị trang trọng', 'linear', '#1e293b', '#0f766e'],
-    ['Công sở tối giản', 'solid', '#1e3a8a', '#1e3a8a']
+    ['Công sở tối giản', 'solid', '#1e3a8a', '#1e3a8a'],
+    ['Cà phê 2025', 'linear', '#5c3d2e', '#8d5b4c'],
+    ['Ngọc lam 2026', 'linear', '#0d5c63', '#1e3a5f'],
+    ['Tím hoàng hôn 2026', 'linear', '#3b1d5e', '#7c2d6e'],
+    ['Lam rực rỡ 2027', 'linear', '#1b3b8c', '#0284c7'],
+    ['Đất nung 2027', 'linear', '#8a3324', '#c2592c'],
+    ['Ngọc bích 2027', 'radial', '#046c4e', '#064e3b']
   ];
 
   var PRESETS_KEY = 'qr_studio_brand_presets_v1';

@@ -29,6 +29,7 @@
     if (!tok) return;
     state.hostToken = tok;
     try { localStorage.setItem(HOST_AUTH_KEY, tok); } catch (e) {}
+    if (window.DiemDanhNav) window.DiemDanhNav.syncHostVisibility();
   }
 
   function loadHostAuth() {
@@ -39,6 +40,7 @@
     state.idToken = '';
     state.hostToken = '';
     try { localStorage.removeItem(HOST_AUTH_KEY); } catch (e) {}
+    if (window.DiemDanhNav) window.DiemDanhNav.syncHostVisibility();
   }
 
   function authFields() {
@@ -282,15 +284,6 @@
       var el = document.createElement('div');
       el.className = 'session-item';
 
-      var studioUrl = 'qr-studio.html?' + new URLSearchParams({
-        s: s.sessionId,
-        title: s.title,
-        loc: s.locationName || '',
-        mode: s.qrMode || 'rotating',
-        sec: s.rotateSec || 30,
-        base: checkinBase
-      }).toString();
-
       var displayUrl = 'display.html?' + new URLSearchParams({
         s: s.sessionId,
         sec: s.rotateSec || 30,
@@ -315,14 +308,13 @@
             '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="row">' +
-          '<a class="btn sm p" href="' + esc(studioUrl) + '" target="_blank">Mở QR Studio</a>' +
-          (s.qrMode === 'rotating' ? '<a class="btn sm" href="' + esc(displayUrl) + '" target="_blank">Chiếu QR xoay</a>' : '') +
+        '<div class="session-actions">' +
+          (s.qrMode === 'rotating' ? '<a class="btn sm p" href="' + esc(displayUrl) + '" target="_blank">Chiếu QR xoay</a>' : '') +
+          '<button type="button" class="btn sm ok" data-act="report" data-id="' + esc(s.sessionId) + '">Báo cáo &amp; Duyệt</button>' +
+          (s.twoPhase ? '<button type="button" class="btn sm warn" data-act="phase" data-id="' + esc(s.sessionId) + '">' + (s.currentPhase === 'OUT' ? 'Chuyển về lượt VÀO' : 'Chuyển sang lượt RA') + '</button>' : '') +
           '<button type="button" class="btn sm" data-act="edit" data-id="' + esc(s.sessionId) + '">Chỉnh sửa</button>' +
-          (s.twoPhase ? '<button type="button" class="btn sm" data-act="phase" data-id="' + esc(s.sessionId) + '">' + (s.currentPhase === 'OUT' ? 'Chuyển về lượt VÀO' : 'Chuyển sang lượt RA') + '</button>' : '') +
           '<button type="button" class="btn sm" data-act="expand" data-id="' + esc(s.sessionId) + '">+20m bán kính</button>' +
-          '<button type="button" class="btn sm" data-act="toggle" data-id="' + esc(s.sessionId) + '">' + (s.active ? 'Đóng phiên' : 'Mở lại') + '</button>' +
-          '<button type="button" class="btn sm" data-act="report" data-id="' + esc(s.sessionId) + '">Báo cáo &amp; Duyệt</button>' +
+          '<button type="button" class="btn sm ' + (s.active ? 'danger' : '') + '" data-act="toggle" data-id="' + esc(s.sessionId) + '">' + (s.active ? 'Đóng phiên' : 'Mở lại') + '</button>' +
         '</div>';
       box.append(el);
     });

@@ -49,7 +49,7 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
     <nav class="top-nav" aria-label="Điều hướng chính">
       <a class="nav-link" data-nav="home" href="index.html">Trang chủ</a>
       <a class="nav-link" data-nav="host" href="host.html">Chủ trì</a>
-      <a class="nav-link" data-nav="studio" href="qr-studio.html">QR Studio</a>
+      <a class="nav-link" data-nav="studio" data-host-only hidden href="qr-studio.html">QR Studio</a>
       <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
       <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
     </nav>
@@ -234,7 +234,7 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
           <div class="row" style="justify-content:space-between">
             <div class="row">
               <label class="chk"><input type="checkbox" id="fEmailConfirm">Gửi email xác nhận cho từng người (tốn quota)</label>
-              <label class="chk"><input type="checkbox" id="fEmailSummary" checked>Tự gửi email tổng kết cho chủ trì khi kết thúc</label>
+              <label class="chk"><input type="checkbox" id="fEmailSummary">Tự gửi email tổng kết cho chủ trì khi kết thúc</label>
             </div>
             <span class="hint" id="quotaHint" style="margin:0"></span>
           </div>
@@ -375,7 +375,7 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
 <nav class="mobile-nav" aria-label="Điều hướng di động">
   <a data-nav="home" href="index.html">Trang chủ</a>
   <a data-nav="host" href="host.html">Chủ trì</a>
-  <a data-nav="studio" href="qr-studio.html">QR Studio</a>
+  <a data-nav="studio" data-host-only hidden href="qr-studio.html">QR Studio</a>
   <a data-nav="checkin" href="checkin.html">Điểm danh</a>
   <a data-nav="guide" href="guide.html">Hướng dẫn</a>
 </nav>

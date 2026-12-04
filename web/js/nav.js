@@ -1,7 +1,28 @@
 (function (root) {
   'use strict';
 
+  function isHostLoggedIn() {
+    try {
+      var tok = localStorage.getItem('diemdanh_host_auth_v1') || '';
+      var parts = tok.split('|');
+      if (parts.length !== 3) return false;
+      var expMs = Number(parts[1]);
+      return isFinite(expMs) && expMs > Date.now();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function syncHostVisibility() {
+    var logged = isHostLoggedIn();
+    var els = document.querySelectorAll('[data-host-only]');
+    for (var i = 0; i < els.length; i++) {
+      els[i].hidden = !logged;
+    }
+  }
+
   function init(activeKey, fallbackBackUrl) {
+    syncHostVisibility();
     var links = document.querySelectorAll('[data-nav]');
     for (var i = 0; i < links.length; i++) {
       var el = links[i];
@@ -38,5 +59,9 @@
     }
   }
 
-  root.DiemDanhNav = { init: init };
+  root.DiemDanhNav = {
+    init: init,
+    isHostLoggedIn: isHostLoggedIn,
+    syncHostVisibility: syncHostVisibility
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

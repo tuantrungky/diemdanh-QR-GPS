@@ -29,13 +29,13 @@
       <img class="brand-logo" src="assets/logo.svg" alt="Logo Điểm danh QR-GPS">
       <div>
         <h1>Hướng dẫn sử dụng</h1>
-        <p>Trình tự từng bước cho người mới (Quản trị, Chủ trì &amp; Người tham dự)</p>
+        <p>Trình tự từng bước cho người mới (Chủ trì &amp; Người tham dự)</p>
       </div>
     </div>
     <nav class="top-nav" aria-label="Điều hướng chính">
       <a class="nav-link" data-nav="home" href="index.html">Trang chủ</a>
       <a class="nav-link" data-nav="host" href="host.html">Chủ trì</a>
-      <a class="nav-link" data-nav="studio" href="qr-studio.html">QR Studio</a>
+      <a class="nav-link" data-nav="studio" data-host-only hidden href="qr-studio.html">QR Studio</a>
       <a class="nav-link" data-nav="checkin" href="checkin.html">Điểm danh</a>
       <a class="nav-link" data-nav="guide" href="guide.html">Hướng dẫn</a>
     </nav>
@@ -47,8 +47,6 @@
   <div class="seg main" id="guideTabs">
     <button type="button" class="on" data-g="host">1. Chủ trì / Giảng viên</button>
     <button type="button" data-g="user">2. Người tham dự</button>
-    <button type="button" data-g="admin">3. Quản trị (Cài đặt 1 lần)</button>
-    <button type="button" data-g="faq">4. Hỏi đáp nhanh</button>
   </div>
 
   <!-- CHỦ TRÌ -->
@@ -80,7 +78,7 @@
       </div>
       <div class="row">
         <a class="btn p" href="host.html">Đi tới trang Chủ trì ngay</a>
-        <a class="btn" href="qr-studio.html">Đi tới QR Studio</a>
+        <a class="btn" data-host-only hidden href="qr-studio.html">Đi tới QR Studio</a>
       </div>
     </div>
   </div>
@@ -113,46 +111,12 @@
       <a class="btn p" href="checkin.html">Mở trang Điểm danh</a>
     </div>
   </div>
-
-  <!-- QUẢN TRỊ VIÊN -->
-  <div class="card" id="gAdmin" hidden>
-    <div class="panel" style="margin:0">
-      <div class="notice">
-        <b>Tại sao khi quét QR bị hỏi link <code>/exec</code>?</b> Vì trong file <code>web/js/config.js</code> hiện đang để trống <code>apiUrl</code>. Bạn chỉ cần dán URL <code>/exec</code> và <code>googleClientId</code> vào <code>web/js/config.js</code> rồi push lên GitHub 1 lần là mọi điện thoại sẽ tự kết nối.
-      </div>
-      <ol class="g-list">
-        <li><b>Google Cloud:</b> Tạo OAuth Client ID loại Web, thêm origin <code>https://tuantrungky.github.io</code>.</li>
-        <li><b>Apps Script:</b> Dán 5 file trong <code>apps-script/</code>, chạy <code>setupDatabase()</code>, thêm <code>GOOGLE_CLIENT_ID</code> vào Script Properties, Deploy Web App (<i>Execute as: Me</i>, <i>Access: Anyone</i>).</li>
-        <li><b>Google Form giải trình (1 lần duy nhất):</b> Tạo 1 Form gồm các câu hỏi <code>Mã phiên</code>, <code>Họ tên</code>, <code>Mã NV/MSSV</code>, <code>Email</code>, <code>Lý do giải trình</code>; nối vào cùng Google Sheet; gắn trigger <code>onFormSubmit</code>; dán link Form vào sheet <code>Config</code> (<code>EXCEPTION_FORM_URL</code>) và <code>web/js/config.js</code>.</li>
-        <li><b>Cập nhật code frontend:</b> Điền <code>apiUrl</code>, <code>googleClientId</code>, <code>exceptionFormUrl</code> vào <code>web/js/config.js</code> và push lên nhánh <code>main</code> của GitHub.</li>
-      </ol>
-      <a class="btn" href="index.html">Mở Cài đặt kết nối ở Trang chủ</a>
-    </div>
-  </div>
-
-  <!-- FAQ -->
-  <div class="card" id="gFaq" hidden>
-    <div class="g-faq">
-      <details open>
-        <summary>Google Form giải trình có cần tạo lại cho từng buổi họp/học không?</summary>
-        <p><b>Không.</b> Bạn chỉ tạo duy nhất 1 Google Form dùng chung cho cả hệ thống. Người gửi chỉ cần điền đúng <b>Mã phiên</b> của buổi đó, hệ thống tự gom vào sheet <code>Exceptions</code>.</p>
-      </details>
-      <details>
-        <summary>Đã dùng QR xoay rồi thì có cần kiểm tra GPS nữa không?</summary>
-        <p><b>Có.</b> QR xoay chống chụp ảnh gửi qua nhóm chat, nhưng nếu ai đó gọi video/chụp gửi ngay trong 5–10 giây thì GPS sẽ chặn người ở xa phòng. Ngược lại, nếu có người dùng app giả lập GPS thì QR xoay sẽ chặn họ.</p>
-      </details>
-      <details>
-        <summary>Tắt email xác nhận từng người, chỉ gửi email tổng kết cho chủ trì ở đâu?</summary>
-        <p>Ở trang <b>Chủ trì → Tạo phiên mới (Bước 4)</b>: bỏ tick <i>Gửi email xác nhận cho từng người</i> (mặc định đã tắt) và giữ tick <i>Tự gửi email tổng kết cho chủ trì khi kết thúc</i> (mặc định đã bật). Nhớ điền giờ kết thúc và bật trigger 5 phút cho hàm <code>processScheduledTasks</code> trong Apps Script.</p>
-      </details>
-    </div>
-  </div>
 </div>
 
 <nav class="mobile-nav" aria-label="Điều hướng di động">
   <a data-nav="home" href="index.html">Trang chủ</a>
   <a data-nav="host" href="host.html">Chủ trì</a>
-  <a data-nav="studio" href="qr-studio.html">QR Studio</a>
+  <a data-nav="studio" data-host-only hidden href="qr-studio.html">QR Studio</a>
   <a data-nav="checkin" href="checkin.html">Điểm danh</a>
   <a data-nav="guide" href="guide.html">Hướng dẫn</a>
 </nav>
@@ -163,7 +127,7 @@
 (function () {
   window.DiemDanhNav.init('guide', 'index.html');
   var tabs = document.querySelectorAll('#guideTabs button');
-  var panels = { host: '#gHost', user: '#gUser', admin: '#gAdmin', faq: '#gFaq' };
+  var panels = { host: '#gHost', user: '#gUser' };
   for (var i = 0; i < tabs.length; i++) {
     tabs[i].onclick = function () {
       var k = this.dataset.g;
