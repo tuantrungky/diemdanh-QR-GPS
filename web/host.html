@@ -59,7 +59,7 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
   <!-- Đăng nhập Chủ trì -->
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <div>
+      <div style="min-width:0;flex:1 1 220px">
         <h2 style="margin:0;font-size:16px">Đăng nhập Chủ trì (Google Sign-In)</h2>
         <p class="hint" id="hostStatus" style="margin-top:4px">Bấm nút đăng nhập Google bên phải. Email của bạn cần nằm trong sheet <code>Hosts</code>.</p>
       </div>
@@ -115,7 +115,7 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
           <div class="step-head"><span class="step-num">2</span><span>Chọn vị trí điểm danh (chọn 1 trong 3 cách)</span></div>
           <div class="row">
             <button type="button" class="btn sm p" id="btnMyGps">Tôi đang ở đây (Lấy GPS 8s)</button>
-            <div class="inline-input" style="flex:1;min-width:220px">
+            <div class="inline-input" style="flex:1 1 200px;min-width:0">
               <input type="text" id="fSearchAddr" aria-label="Tìm địa chỉ hoặc dán tọa độ" placeholder="Tìm địa chỉ hoặc dán 10.77, 106.70">
               <button type="button" class="btn sm" id="btnFindAddr">Tìm</button>
             </div>
@@ -236,11 +236,11 @@ th { background: var(--bg); font-weight: 600; white-space: nowrap; }
             </div>
             <span class="hint" id="quotaHint" style="margin:0"></span>
           </div>
-          <div class="row sticky-actions">
-            <button type="button" class="btn p" id="btnCreateSession">Tạo phiên điểm danh</button>
-            <button type="button" class="btn" id="btnCancelEdit" hidden>Hủy chỉnh sửa</button>
-          </div>
         </div>
+      </div>
+      <div class="row sticky-actions">
+        <button type="button" class="btn p" id="btnCreateSession">Tạo phiên điểm danh</button>
+        <button type="button" class="btn" id="btnCancelEdit" hidden>Hủy chỉnh sửa</button>
       </div>
     </div>
 
